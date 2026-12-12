@@ -73,7 +73,6 @@ export function stepPlayer(run, dir) {
     key.taken = true;
     run.keysFound += 1;
     run.keysHeld += 1;
-    run.tools.counts.key += 1;
     markDeadEndPaid(run.wrong);
     run.notice = 'BRASS KEY FOUND';
     run.sound?.('key');

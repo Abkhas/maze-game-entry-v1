@@ -36,10 +36,13 @@ function walkTo(run, target) {
   return walkPath(run, shortestPath(run.wing, run.player.index, target));
 }
 
-/** Walk the wing's long way to the gold door, then descend. */
-function finishWing(run) {
+/** Walk the wing's long way to the gold door, then descend. `pad` is reading time added inside
+ *  the wing, so the recap rows always add up to the final clock. */
+function finishWing(run, pad = 0) {
   if (!run.reachedExit) walkTo(run, run.wing.exit);
   if (!run.reachedExit) return;
+  // A whole second per wing: the recap rows then add up to the final clock with no rounding gap.
+  padClock(run, Math.ceil(run.elapsed) + pad);
   clearWing(run);
   if (run.status === 'wingClear') nextWing(run);
 }
@@ -199,14 +202,28 @@ function finishState(run) {
   return run;
 }
 
-/** The cover: floor 3, two keys in hand, the gold door fourteen steps out, the map half inked. */
+/** One shortcut opened for real seconds and one wrong turn charged ten, on the run itself. */
+function stageShortcutAndWrongTurn(run) {
+  const key = run.wing.keys.find((entry) => !entry.taken);
+  if (key) walkTo(run, key.index);
+  const door = run.wing.doors.find((entry) => entry.locked);
+  if (door) {
+    walkTo(run, door.a);
+    useTool(run, 1);
+  }
+  const deadEnd = nearestKeylessDeadEnd(run);
+  if (deadEnd >= 0) {
+    const mouth = openNeighbors(run.wing, deadEnd)[0].index;
+    walkTo(run, deadEnd);
+    walkTo(run, mouth);
+  }
+}
+
+/** The cover: floor 3, a shortcut saved and a wrong turn charged, the gold door fourteen steps out. */
 function coverScene(seed) {
   const run = createRun(seed, { clockMode: 'scripted' });
   enterWing(run, 3);
-  for (let n = 0; n < 2; n += 1) {
-    const key = run.wing.keys.find((entry) => !entry.taken);
-    if (key) walkTo(run, key.index);
-  }
+  stageShortcutAndWrongTurn(run);
   stageExactWalk(run, 14, 87);
   padMoves(run, 87);
   padClock(run, 72);
@@ -258,11 +275,12 @@ function proofScene(seed) {
   return finishState(run);
 }
 
-/** The finish: five wings mapped, the recap written, the rank seal stamped. */
+/** The finish: five wings mapped, the recap written, the rank seal stamped. The wing clocks
+ *  add up to the final time, so the sheet never shows seconds that no wing explains. */
 function finishScene(seed) {
   const run = createRun(seed, { clockMode: 'scripted' });
-  for (let wing = 0; wing < 5; wing += 1) finishWing(run);
-  padClock(run, 161);
+  const wingPads = [8, 8, 9, 6, 9];
+  for (let wing = 0; wing < 5; wing += 1) finishWing(run, wingPads[wing]);
   return run;
 }
 

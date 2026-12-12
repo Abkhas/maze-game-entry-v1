@@ -10,9 +10,9 @@ import { resetKeeperRoute } from './keeper.js';
 import { showProof } from './wrongTurn.js';
 
 export function createTools(wing) {
+  // The key is not racked: it is held in run.keysHeld, the one place the HUD and the door read.
   return {
     counts: {
-      key: 0,
       compass: 1,
       chalk: 3,
       string: 2,
@@ -23,8 +23,9 @@ export function createTools(wing) {
   };
 }
 
-export function toolLabel(tools, id) {
-  return tools.counts[id] ?? 0;
+/** What the rack holds now: the keys in hand for the key, the run's own counts for the rest. */
+export function toolLabel(run, id) {
+  return id === 'key' ? run.keysHeld : run.tools.counts[id] ?? 0;
 }
 
 /** Try to spend tool `slot` (1..5). Returns a notice string when something happened. */
@@ -32,7 +33,7 @@ export function useTool(run, slot) {
   const tool = TOOLS[slot - 1];
   if (!tool) return null;
   const { tools, player, wing } = run;
-  if ((tools.counts[tool.id] ?? 0) <= 0) {
+  if (toolLabel(run, tool.id) <= 0) {
     run.notice = `${tool.name} SPENT`;
     run.sound?.('bump');
     return run.notice;
@@ -53,7 +54,6 @@ export function useTool(run, slot) {
     openDoor(wing, door);
     run.keysHeld -= 1;
     run.keysUsed += 1;
-    tools.counts.key = Math.max(0, tools.counts.key - 1);
     const saved = Math.round((door.savingSteps * run.secondsPerStep) / 5) * 5;
     run.shortcutSaving += saved;
     showProof(run.wrong, run.shortcutSaving, run.penalties, run.now);
@@ -77,14 +77,15 @@ export function useTool(run, slot) {
   }
 
   if (tool.id === 'chalk') {
+    // Erasing a mark is free: only a mark that is placed spends a chalk.
     if (tools.chalkMarks.has(player.index)) {
       tools.chalkMarks.delete(player.index);
       run.notice = 'CHALK MARK ERASED';
     } else {
       tools.chalkMarks.add(player.index);
+      tools.counts.chalk -= 1;
       run.notice = 'JUNCTION MARKED IN CHALK';
     }
-    tools.counts.chalk -= 1;
     run.sound?.('chalk');
     return run.notice;
   }

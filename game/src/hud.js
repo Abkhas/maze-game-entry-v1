@@ -6,6 +6,7 @@ import { STAGE, LAYOUT, MAZE_FRAME, PALETTE, FONTS, TOOLS, formatClock, rankFor 
 import { fogPercent, drawFogMap, drawFogLegend } from './fogMap.js';
 import { keeperLine, rivalTimes } from './keeper.js';
 import { nearestDoor, nearestKey } from './player.js';
+import { toolLabel } from './tools.js';
 import { specLine } from './spec.js';
 
 const LEFT = { x: 8, y: LAYOUT.topBarHeight + LAYOUT.gutter, w: LAYOUT.railWidth - 16 };
@@ -323,7 +324,7 @@ function drawHotbar(ctx, run) {
   const slotW = MAZE_FRAME.width / TOOLS.length;
   TOOLS.forEach((tool, i) => {
     const x = MAZE_FRAME.x + i * slotW;
-    const count = tool.id === 'key' ? run.keysHeld : run.tools.counts[tool.id] ?? 0;
+    const count = toolLabel(run, tool.id);
     const active = tool.id === 'lantern' && run.tools.lanternUntil > run.now;
     ctx.fillStyle = active ? 'rgba(214, 161, 29, 0.25)' : count > 0 ? 'rgba(252, 246, 230, 0.7)' : 'rgba(252, 246, 230, 0.25)';
     ctx.fillRect(x + 2, y + 2, slotW - 4, LAYOUT.hotbarHeight - 4);

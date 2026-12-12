@@ -142,11 +142,12 @@ export function drawProof(ctx, proof, rect) {
   ctx.strokeRect(x + 4, y + 4, width - 8, height - 8);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
+  // Sign and word agree: a net gain reads -Ns SAVED, a net loss reads +Ns LOST.
   const net = proof.net >= 0 ? `-${proof.net}s SAVED` : `+${-proof.net}s LOST`;
   const rows = [
     { label: 'SHORTCUT SAVED', value: `-${proof.saved}s`, color: PALETTE.goldGlow },
     { label: 'WRONG TURN', value: `+${proof.cost}s`, color: PALETTE.redBright },
-    { label: 'NET ON THE CLOCK', value: net, color: PALETTE.paperWhite },
+    { label: 'NET ON THE CLOCK', value: net, color: proof.net >= 0 ? PALETTE.paperWhite : PALETTE.redBright },
   ];
   rows.forEach((row, i) => {
     const cy = y + height * (0.18 + i * 0.3);
