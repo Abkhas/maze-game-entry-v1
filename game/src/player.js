@@ -1,7 +1,7 @@
 // The cartographer's move: one cell per step, wall bumps that refuse the step, a facing that
 // turns at once, and a queued turn so a quick tap is never eaten.
 
-import { SECONDS_PER_STEP, REVEAL_RADIUS, LANTERN_RADIUS } from './config.js';
+import { REVEAL_RADIUS, LANTERN_RADIUS } from './config.js';
 import { cellAt, cellIndex, openNeighbors, shortestPath } from './vaultGen.js';
 import { revealAround } from './fogMap.js';
 import { pushTrail } from './inkTrail.js';
@@ -79,7 +79,7 @@ export function stepPlayer(run, dir) {
   player.moveFrom = previous;
   player.moveProgress = 0;
   run.moves += 1;
-  if (run.clockMode === 'scripted') run.elapsed += SECONDS_PER_STEP;
+  if (run.clockMode === 'scripted') run.elapsed += run.secondsPerStep;
   pushTrail(run.trail, next, dir, run.moves);
   revealAround(run.fog, wing, next, run.fog.lanternRadius > 0 ? LANTERN_RADIUS : REVEAL_RADIUS);
   noteEntry(run.wrong, run, wing, next, previous, run.now);

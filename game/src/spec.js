@@ -2,7 +2,7 @@
 // how many shortcut doors there are, the par for the five wings and the rank ladder.
 // Nothing here is written by hand: the footer strip and the finish screen print these.
 
-import { SECONDS_PER_STEP, TOOLS, RANK_LADDER, formatClock } from './config.js';
+import { SECONDS_PER_STEP, WING_FEEL, TOOLS, RANK_LADDER, formatClock } from './config.js';
 
 export function vaultSpec(wings) {
   const namedRooms = wings.reduce((sum, wing) => sum + wing.rooms.length, 0);
@@ -20,9 +20,10 @@ export function vaultSpec(wings) {
   };
 }
 
-/** A wing's par: the long way at a walk, plus a breath for the keys. */
+/** A wing's par: the long way at that floor's footing, plus a breath for the keys. */
 export function wingPar(wing) {
-  return Math.round(wing.longWay * SECONDS_PER_STEP + 18);
+  const secondsPerStep = WING_FEEL[wing.floor]?.secondsPerStep ?? SECONDS_PER_STEP;
+  return Math.round(wing.longWay * secondsPerStep + 18);
 }
 
 /** "5 wings · 41 named rooms · 12 shortcut doors · 5 tools · par 02:41 · 6 ranks" */

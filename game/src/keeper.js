@@ -2,9 +2,9 @@
 // and the rail tells you live where she is: resting, hunting, or closing on you.
 
 import { distanceField, shortestPath } from './vaultGen.js';
-import { SECONDS_PER_STEP } from './config.js';
+import { SECONDS_PER_STEP, WING_FEEL } from './config.js';
 
-export function createKeeper(wing) {
+export function createKeeper(wing, stride = 2) {
   return {
     index: wing.start,
     state: 'RESTING',
@@ -12,7 +12,7 @@ export function createKeeper(wing) {
     reach: threatReach(wing.floor),
     route: shortestPath(wing, wing.start, wing.exit),
     routeAt: 0,
-    stride: 2,
+    stride,
     event: '',
     eventAge: 0,
     eventAhead: false,
@@ -102,7 +102,8 @@ export function rivalTimes(run) {
   const first = Math.max(1, run.floor - 2);
   for (let floor = first; floor <= run.floor; floor += 1) {
     const wing = run.wings[floor - 1];
-    const vess = Math.round((wing.longWay * SECONDS_PER_STEP * 0.82 + 14) / 1) ;
+    const pace = WING_FEEL[floor]?.secondsPerStep ?? SECONDS_PER_STEP;
+    const vess = Math.round(wing.longWay * pace * 0.82 + 14);
     const recap = run.recap.find((entry) => entry.floor === floor);
     const you = recap
       ? Math.round(recap.seconds)

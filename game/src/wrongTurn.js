@@ -50,11 +50,13 @@ export function noteExit(wrong, run, wing, index, next, now) {
       wrong.deadEnd = -1;
       return;
     }
-    run.penalties += WRONG_TURN_PENALTY;
+    // The penalty is the wing's own: wax makes a wrong turn cost more than sand does.
+    const penalty = run.wrongTurnPenalty ?? WRONG_TURN_PENALTY;
+    run.penalties += penalty;
     run.wrongTurns += 1;
-    wrong.markers.push({ index, until: now + 2.4, text: `-${WRONG_TURN_PENALTY}s WRONG TURN` });
+    wrong.markers.push({ index, until: now + 2.4, text: `-${penalty}s WRONG TURN` });
     wrong.flash = 1;
-    chargeProof(wrong, WRONG_TURN_PENALTY, now);
+    chargeProof(wrong, penalty, now);
   }
   if (wrong.deadEnd === index) wrong.deadEnd = -1;
 }

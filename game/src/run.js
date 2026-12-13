@@ -1,7 +1,7 @@
 // One run of the vault: five wings, one clock, one count of moves and keys, and the record
 // each wing leaves behind. Nothing here draws; it holds the state the screens read.
 
-import { SECONDS_PER_STEP, WRONG_TURN_PENALTY, WING_NAMES } from './config.js';
+import { SECONDS_PER_STEP, WRONG_TURN_PENALTY, WING_NAMES, WING_FEEL } from './config.js';
 import { generateWing } from './vaultGen.js';
 import { createFog, revealAround } from './fogMap.js';
 import { createTrail } from './inkTrail.js';
@@ -54,9 +54,15 @@ export function createRun(seed, options = {}) {
 export function enterWing(run, floor) {
   run.floor = floor;
   run.wing = run.wings[floor - 1];
+  // Each floor's footing: step cost, Vess's stride and the price of a wrong turn, read from
+  // one table so the clock, the keeper and the penalty never disagree.
+  const feel = WING_FEEL[floor] ?? {};
+  run.secondsPerStep = feel.secondsPerStep ?? SECONDS_PER_STEP;
+  run.wrongTurnPenalty = feel.wrongTurnPenalty ?? WRONG_TURN_PENALTY;
+  run.feel = feel;
   run.fog = createFog(run.wing);
   run.trail = createTrail();
-  run.keeper = createKeeper(run.wing);
+  run.keeper = createKeeper(run.wing, feel.keeperStride ?? 2);
   run.wrong = createWrongTurn();
   run.player = createPlayer(run.wing);
   // The charms already won feed this wing's rack; the one hidden here is a physical pickup.

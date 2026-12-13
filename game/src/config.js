@@ -70,6 +70,14 @@ export const WING_NAMES = [
 
 export const SECONDS_PER_STEP = 0.6;
 export const WRONG_TURN_PENALTY = 10;
+
+// The floors have their own footing. Sand drags: a step costs more and Vess wades slower.
+// Wax is slick: a step costs less, Vess strides every move, and a wrong turn is brittle.
+// The first two wings are the plain vault, and the Deep Vault's footing is its own.
+export const WING_FEEL = {
+  3: { secondsPerStep: 0.75, keeperStride: 3, wrongTurnPenalty: 10, footing: 'SANDKEEP · HEAVY SAND' },
+  4: { secondsPerStep: 0.5, keeperStride: 1, wrongTurnPenalty: 13, footing: 'WAXKEEP · SLICK FLOOR' },
+};
 export const REVEAL_RADIUS = 1;
 export const LANTERN_RADIUS = 2;
 export const LANTERN_SECONDS = 18;

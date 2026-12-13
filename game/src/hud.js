@@ -180,13 +180,14 @@ function drawDecision(ctx, run) {
 
 function drawRules(ctx, run) {
   const y = LEFT.y + 200;
-  const box = { x: LEFT.x, y, w: LEFT.w, h: 170 };
+  const box = { x: LEFT.x, y, w: LEFT.w, h: 178 };
   panel(ctx, box.x, box.y, box.w, box.h, 'THE LOOP');
   ctx.save();
   ctx.textAlign = 'left';
   const rules = [
     ['KEYS', 'open shortcut doors'],
-    ['WRONG TURN', '+10s on the clock'],
+    ['WRONG TURN', `+${run.wrongTurnPenalty}s on the clock`],
+    ['FOOTING', run.feel?.footing ?? 'HARD FLAGSTONE'],
     ['MAP', 'fills as you go'],
     ['STRING', 'back to the junction'],
     ['LANTERN', 'widens the reveal'],
@@ -199,7 +200,7 @@ function drawRules(ctx, run) {
     ctx.fillStyle = PALETTE.inkSoft;
     ctx.font = FONTS.body(9, 400);
     ctx.fillText(detail, box.x + 7, ty + 10);
-    ty += 27;
+    ty += 23;
   }
   ctx.restore();
 }
