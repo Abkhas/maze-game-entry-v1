@@ -107,9 +107,10 @@ export function drawWarning(ctx, wrong, rect) {
   ctx.restore();
 }
 
-export function drawWrongTurn(ctx, wrong, cellRect, stage) {
+export function drawWrongTurn(ctx, wrong, cellRect, stage, now = 0) {
   ctx.save();
   for (const marker of wrong.markers) {
+    if (marker.until <= now) continue;
     const at = cellRect(marker.index);
     ctx.fillStyle = 'rgba(161, 42, 29, 0.92)';
     const text = marker.text;

@@ -7,7 +7,7 @@ import { stepPlayer, stepToward, updatePlayer, stepsToExit } from './player.js';
 import { useTool, updateTools } from './tools.js';
 import { updateWrongTurn } from './wrongTurn.js';
 import { syncKeeper } from './keeper.js';
-import { drawWarning, drawProof } from './wrongTurn.js';
+import { drawWarning, drawProof, drawWrongTurn } from './wrongTurn.js';
 import { drawMaze, mazeMetrics, cellRect } from './render.js';
 import { drawHud, drawNotice } from './hud.js';
 import { drawWingClear, drawFinish } from './finish.js';
@@ -84,6 +84,8 @@ function draw() {
   drawMaze(ctx, run);
   drawHud(ctx, run);
   drawNotice(ctx, run);
+  // The consequence on the sheet: the penalty tag and its flash, under the ledger card.
+  drawWrongTurn(ctx, run.wrong, (index) => cellRect(run.wing, index), STAGE, run.now);
   if (run.wrong.warning) {
     // Drawn over the maze frame so it reads like a note pinned to the sheet.
     const metrics = mazeMetrics(run.wing);

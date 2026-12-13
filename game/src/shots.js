@@ -227,7 +227,9 @@ function stageShortcutAndWrongTurn(run) {
   }
 }
 
-/** The cover: floor 3, a shortcut saved and a wrong turn charged, the gold door fourteen steps out. */
+/** The cover: floor 3, a shortcut saved and a wrong turn charged, the gold door fourteen steps out.
+ *  The consequence is caught mid-landing: the penalty tag stays on the cell that spilled it,
+ *  the flash is half burnt out, and the ledger card holds the same numbers. */
 function coverScene(seed) {
   const run = createRun(seed, { clockMode: 'scripted' });
   enterWing(run, 3);
@@ -237,7 +239,16 @@ function coverScene(seed) {
   padClock(run, 72);
   stageKeeper(run, 6);
   clearNotices(run);
+  holdConsequence(run, 0.45);
   return finishState(run);
+}
+
+/** Freeze the wrong-turn consequence on its cell and pin the card, so the frame shows the
+ *  landing rather than the after. `flash` is the burn the ring is caught at. */
+function holdConsequence(run, flash) {
+  run.wrong.flash = flash;
+  for (const marker of run.wrong.markers) marker.until = run.now + 999;
+  if (run.wrong.proof) run.wrong.proof.until = run.now + 999;
 }
 
 /** Escalation: floor 5, the map two thirds inked, a dead end ahead, the lantern lit. */
@@ -277,6 +288,8 @@ function proofScene(seed) {
   }
   padMoves(run, 124);
   padClock(run, 138);
+  // The card speaks, not the flash: the wrong turn is over by now.
+  run.wrong.flash = 0;
   if (run.wrong.proof) run.wrong.proof.until = run.now + 999;
   stageKeeper(run, 12);
   clearNotices(run);
