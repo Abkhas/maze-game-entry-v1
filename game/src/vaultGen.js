@@ -290,7 +290,8 @@ export function generateWing(floor, seed) {
   wing.start = start;
   wing.exit = exit;
   wing.doors = doors;
-  wing.keys = placeKeys(wing, rand, start, exit, floor + 1);
+  // The Deep Vault carries two keys past the count: the Sluiceway's toll is paid in brass.
+  wing.keys = placeKeys(wing, rand, start, exit, floor + 1 + (floor === 5 ? 2 : 0));
   wing.rooms = nameRooms(wing, rand, 4 + floor);
   wing.longWay = longWay;
   wing.path = shortestPath(wing, start, exit);

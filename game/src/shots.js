@@ -39,6 +39,14 @@ function walkTo(run, target) {
 /** Walk the wing's long way to the gold door, then descend. `pad` is reading time added inside
  *  the wing, so the recap rows always add up to the final clock. */
 function finishWing(run, pad = 0) {
+  // The gated wing is entered the honest way: keys first, then the gate, then the gold door.
+  if (run.sluiceway) {
+    while (run.keysHeld < run.sluiceway.seals * 2) {
+      const key = run.wing.keys.find((entry) => !entry.taken);
+      if (!key) break;
+      walkTo(run, key.index);
+    }
+  }
   if (!run.reachedExit) walkTo(run, run.wing.exit);
   if (!run.reachedExit) return;
   // A whole second per wing: the recap rows then add up to the final clock with no rounding gap.

@@ -9,14 +9,15 @@ import { rewindTrail } from './inkTrail.js';
 import { resetKeeperRoute } from './keeper.js';
 import { showProof } from './wrongTurn.js';
 
-export function createTools(wing) {
+export function createTools(wing, bonus = {}) {
   // The key is not racked: it is held in run.keysHeld, the one place the HUD and the door read.
+  // The charms won add their charge on top of the base rack, tool by tool.
   return {
     counts: {
-      compass: 1,
-      chalk: 3,
-      string: 2,
-      lantern: 2,
+      compass: 1 + (bonus.compass ?? 0),
+      chalk: 3 + (bonus.chalk ?? 0),
+      string: 2 + (bonus.string ?? 0),
+      lantern: 2 + (bonus.lantern ?? 0),
     },
     lanternUntil: 0,
     chalkMarks: new Set(),

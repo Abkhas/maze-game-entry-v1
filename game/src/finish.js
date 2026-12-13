@@ -5,6 +5,8 @@
 import { STAGE, MAZE_FRAME, PALETTE, FONTS, formatClock, rankFor, RANK_LADDER } from './config.js';
 import { WING_NAMES } from './config.js';
 import { totalSeconds } from './run.js';
+import { charmLine } from './charms.js';
+import { SLUICEWAY } from './sluiceway.js';
 
 function inkPanel(ctx, x, y, w, h) {
   ctx.save();
@@ -167,6 +169,14 @@ export function drawFinish(ctx, run) {
     ctx.fillText(`${entry.mapped}%`, 830, rowY);
     ctx.fillText(`${entry.saved}s`, 910, rowY);
   });
+
+  // What the sealed wing cost and what the charms gave: the two lines the recap cannot hold.
+  ctx.textAlign = 'left';
+  ctx.fillStyle = PALETTE.inkSoft;
+  ctx.font = FONTS.mono(9.5, 700);
+  const paid = run.sluiceway ? run.sluiceway.paid : 0;
+  ctx.fillText(`SLUICEWAY ${paid}/${SLUICEWAY.seals} SEALS PAID · ${paid * SLUICEWAY.toll} KEYS`, 54, 352);
+  ctx.fillText(`CHARMS ${run.charms.length}/3 · ${charmLine(run.charms)}`, 54, 368);
 
   // The next-wing hook and the rank ladder.
   const hookY = 400;

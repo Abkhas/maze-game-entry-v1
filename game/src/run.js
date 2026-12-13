@@ -9,6 +9,8 @@ import { createKeeper } from './keeper.js';
 import { createWrongTurn } from './wrongTurn.js';
 import { createPlayer } from './player.js';
 import { createTools } from './tools.js';
+import { createSluiceway } from './sluiceway.js';
+import { placeCharm, charmBonus } from './charms.js';
 import { vaultSpec } from './spec.js';
 
 export function createRun(seed, options = {}) {
@@ -28,6 +30,8 @@ export function createRun(seed, options = {}) {
     keysFound: 0,
     keysHeld: 0,
     keysUsed: 0,
+    charms: [],
+    sluiceway: null,
     wrongTurns: 0,
     shortcutSaving: 0,
     secondsPerStep: SECONDS_PER_STEP,
@@ -55,7 +59,11 @@ export function enterWing(run, floor) {
   run.keeper = createKeeper(run.wing);
   run.wrong = createWrongTurn();
   run.player = createPlayer(run.wing);
-  run.tools = createTools(run.wing);
+  // The charms already won feed this wing's rack; the one hidden here is a physical pickup.
+  run.tools = createTools(run.wing, charmBonus(run.charms));
+  run.charmPickup = placeCharm(run.wing, floor);
+  // The Deep Vault's gold door sits behind the Sluiceway; the other wings have no gate.
+  run.sluiceway = floor === 5 ? createSluiceway() : null;
   run.keysHeld = 0;
   run.reachedExit = false;
   run.wingStart = {

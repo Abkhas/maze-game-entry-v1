@@ -5,9 +5,11 @@
 import { STAGE, LAYOUT, MAZE_FRAME, PALETTE, FONTS, TOOLS, formatClock, rankFor } from './config.js';
 import { fogPercent, drawFogMap, drawFogLegend } from './fogMap.js';
 import { keeperLine, rivalTimes, threatLine } from './keeper.js';
-import { nearestDoor, nearestKey } from './player.js';
+import { nearestDoor, nearestKey, stepsToExit } from './player.js';
 import { toolLabel } from './tools.js';
 import { specLine } from './spec.js';
+import { sluiceLines } from './sluiceway.js';
+import { charmLine } from './charms.js';
 
 const LEFT = { x: 8, y: LAYOUT.topBarHeight + LAYOUT.gutter, w: LAYOUT.railWidth - 16 };
 const RIGHT = { x: STAGE.width - LAYOUT.railWidth + 8, y: LAYOUT.topBarHeight + LAYOUT.gutter, w: LAYOUT.railWidth - 16 };
@@ -299,9 +301,14 @@ function drawRightRail(ctx, run) {
   }
   ctx.restore();
 
-  // One more camera: what the tools have bought this run.
+  // The bottom camera: on the gated wing it is the Sluiceway, elsewhere the run's tally.
   const tallyY = keeperY + 142;
-  panel(ctx, RIGHT.x, tallyY, RIGHT.w, STAGE.height - LAYOUT.hotbarHeight - LAYOUT.footerHeight - tallyY - LAYOUT.gutter, 'THIS RUN');
+  const tallyH = STAGE.height - LAYOUT.hotbarHeight - LAYOUT.footerHeight - tallyY - LAYOUT.gutter;
+  if (run.sluiceway) {
+    drawSluice(ctx, run, tallyY, tallyH);
+    return;
+  }
+  panel(ctx, RIGHT.x, tallyY, RIGHT.w, tallyH, 'THIS RUN');
   ctx.save();
   ctx.textAlign = 'left';
   const rows = [
@@ -322,6 +329,35 @@ function drawRightRail(ctx, run) {
     ctx.fillText(value, RIGHT.x + RIGHT.w - 7, ty);
     ctx.textAlign = 'left';
     ty += 17;
+  }
+  ctx.restore();
+}
+
+/** The Sluiceway in the rail: seals, toll, shortfall, the step count, and the charms won. */
+function drawSluice(ctx, run, y, h) {
+  panel(ctx, RIGHT.x, y, RIGHT.w, h, 'THE SLUICEWAY');
+  const lines = sluiceLines(run.sluiceway, run.keysHeld, stepsToExit(run));
+  ctx.save();
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  const rows = [
+    [lines.sealLine, PALETTE.red],
+    [lines.gateLine, PALETTE.ink],
+    [lines.holdLine, lines.ready ? PALETTE.green : PALETTE.red],
+    [lines.stepLine, PALETTE.inkSoft],
+    [`CHARMS ${run.charms.length}/3 · ${charmLine(run.charms)}`, PALETTE.inkSoft],
+  ];
+  let ty = y + 30;
+  for (const [text, color] of rows) {
+    ctx.fillStyle = color;
+    let size = 8.5;
+    ctx.font = FONTS.mono(size, 700);
+    while (ctx.measureText(text).width > RIGHT.w - 14 && size > 6) {
+      size -= 0.5;
+      ctx.font = FONTS.mono(size, 700);
+    }
+    ctx.fillText(text, RIGHT.x + 7, ty);
+    ty += 13;
   }
   ctx.restore();
 }

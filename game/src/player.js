@@ -7,6 +7,8 @@ import { revealAround } from './fogMap.js';
 import { pushTrail } from './inkTrail.js';
 import { inspectAhead, noteEntry, noteExit, markDeadEndPaid } from './wrongTurn.js';
 import { updateKeeper } from './keeper.js';
+import { sluiceGate } from './sluiceway.js';
+import { collectCharmAt } from './charms.js';
 
 const OPPOSITE = { n: 's', s: 'n', e: 'w', w: 'e' };
 
@@ -50,6 +52,21 @@ export function stepPlayer(run, dir) {
     return false;
   }
 
+  // The Sluiceway stands before the gold door: the gate is tried before the step is taken,
+  // and a sealed gate turns the step back with the exact shortfall said.
+  if (run.sluiceway && next === wing.exit) {
+    const answer = sluiceGate(run.sluiceway, run);
+    run.notice = answer.message;
+    run.noticeUntil = run.now + 4;
+    if (answer.kind !== 'open') {
+      player.bump = 1;
+      player.bumpDir = dir;
+      run.sound?.('bump');
+      return false;
+    }
+    run.sound?.('door');
+  }
+
   const previous = player.index;
   inspectAhead(run.wrong, wing, next, run.now);
   const penaltiesBefore = run.penalties;
@@ -75,6 +92,15 @@ export function stepPlayer(run, dir) {
     run.keysHeld += 1;
     markDeadEndPaid(run.wrong);
     run.notice = 'BRASS KEY FOUND';
+    run.sound?.('key');
+  }
+
+  // A charm is a real extra charge in the rack: the tool it feeds goes up by one, for good.
+  const charm = collectCharmAt(run.charmPickup, next);
+  if (charm) {
+    run.charms.push(charm);
+    run.tools.counts[charm.tool] = (run.tools.counts[charm.tool] ?? 0) + 1;
+    run.notice = `${charm.name} · ${charm.effect}`;
     run.sound?.('key');
   }
 
