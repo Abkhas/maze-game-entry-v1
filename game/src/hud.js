@@ -187,7 +187,7 @@ function drawRules(ctx, run) {
   const rules = [
     ['KEYS', 'open shortcut doors'],
     ['WRONG TURN', `+${run.wrongTurnPenalty}s on the clock`],
-    ['FOOTING', run.feel?.footing ?? 'HARD FLAGSTONE'],
+    ['FOOTING', `${run.feel?.footing ?? 'HARD FLAGSTONE'} · ${run.secondsPerStep}s`],
     ['MAP', 'fills as you go'],
     ['STRING', 'back to the junction'],
     ['LANTERN', 'widens the reveal'],

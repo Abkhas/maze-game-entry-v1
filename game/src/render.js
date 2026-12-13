@@ -3,7 +3,7 @@
 // frame, so the maze is read at a glance like a sheet on a desk.
 
 import { MAZE_FRAME, PALETTE, FONTS } from './config.js';
-import { cellAt, roomAt, cellIndex, inBounds, DIRECTIONS } from './vaultGen.js';
+import { cellAt, roomAt, cellIndex, inBounds, DIRECTIONS, distanceField } from './vaultGen.js';
 import { threatCells } from './keeper.js';
 import { drawTrail, drawQuill } from './inkTrail.js';
 import { mulberry32, hashSeed } from './rng.js';
@@ -209,16 +209,19 @@ function drawDoor(ctx, wing, metrics, door) {
 /**
  * The physical breadth of Vess's threat: every cell her reach covers is washed red, and the edge
  * of the reach is a dashed line across each open side, so the breadth is a shape you can read.
+ * The wash thickens toward her, ring by ring, so the shape also says how close each cell is.
  * The cells are the same list the rail counts, so the drawing and the number always agree.
  */
 function drawThreat(ctx, wing, keeper, metrics) {
   const cells = threatCells(wing, keeper);
   const set = new Set(cells);
   const cell = metrics.cell;
+  const dist = distanceField(wing, keeper.index);
   ctx.save();
   for (const index of cells) {
     const { x, y } = cellAt(wing, index);
-    ctx.fillStyle = 'rgba(161, 42, 29, 0.1)';
+    const ring = Math.min(1, dist[index] / Math.max(1, keeper.reach));
+    ctx.fillStyle = `rgba(161, 42, 29, ${0.06 + ring * 0.08})`;
     ctx.fillRect(metrics.x + x * cell, metrics.y + y * cell, cell, cell);
   }
   ctx.strokeStyle = 'rgba(161, 42, 29, 0.68)';
