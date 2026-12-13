@@ -265,6 +265,16 @@ export function drawMaze(ctx, run) {
     }
   }
 
+  // The floor's own footing, washed over the sheet: sand sits warm and grainy, wax shines cool.
+  const footing = run.feel?.footing ?? '';
+  if (footing.startsWith('SANDKEEP')) {
+    ctx.fillStyle = 'rgba(156, 119, 40, 0.06)';
+    ctx.fillRect(metrics.x, metrics.y, metrics.width, metrics.height);
+  } else if (footing.startsWith('WAXKEEP')) {
+    ctx.fillStyle = 'rgba(216, 180, 94, 0.10)';
+    ctx.fillRect(metrics.x, metrics.y, metrics.width, metrics.height);
+  }
+
   // Her threat breadth, under the walls so the ink stays on top.
   if (run.keeper) drawThreat(ctx, wing, run.keeper, metrics);
 
