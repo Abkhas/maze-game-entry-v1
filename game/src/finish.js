@@ -22,21 +22,23 @@ function inkPanel(ctx, x, y, w, h) {
 }
 
 export function drawWingClear(ctx, run) {
-  const w = 460;
-  const h = 238;
-  const x = (STAGE.width - w) / 2;
-  const y = (STAGE.height - h) / 2 - 10;
-  inkPanel(ctx, x, y, w, h);
+  // A stamp on the sheet, not a modal: the wing's recap rides the bottom edge of the maze,
+  // so the mapped wing stays readable behind the numbers.
   const recap = run.recap[run.recap.length - 1];
+  const w = 470;
+  const h = 74;
+  const x = (STAGE.width - w) / 2;
+  const y = MAZE_FRAME.y + MAZE_FRAME.height - h - 10;
+  inkPanel(ctx, x, y, w, h);
   ctx.save();
-  ctx.textAlign = 'center';
-  ctx.fillStyle = PALETTE.goldGlow;
-  ctx.font = FONTS.display(26);
   ctx.textBaseline = 'middle';
-  ctx.fillText(`WING ${recap.floor} MAPPED`, STAGE.width / 2, y + 52);
+  ctx.textAlign = 'left';
+  ctx.fillStyle = PALETTE.goldGlow;
+  ctx.font = FONTS.display(16);
+  ctx.fillText(`WING ${recap.floor} MAPPED`, x + 20, y + 24);
   ctx.fillStyle = PALETTE.parchmentLight;
-  ctx.font = FONTS.sans(12, 700);
-  ctx.fillText(WING_NAMES[recap.floor - 1], STAGE.width / 2, y + 78);
+  ctx.font = FONTS.sans(9, 700);
+  ctx.fillText(WING_NAMES[recap.floor - 1], x + 150, y + 24);
   const stats = [
     ['CLOCK', formatClock(recap.seconds)],
     ['MOVES', String(recap.moves)],
@@ -44,33 +46,36 @@ export function drawWingClear(ctx, run) {
     ['MAPPED', `${recap.mapped}%`],
   ];
   stats.forEach(([label, value], i) => {
-    const cx = x + 48 + i * 92;
+    const cx = x + 20 + i * 112;
     ctx.fillStyle = 'rgba(241, 228, 195, 0.6)';
-    ctx.font = FONTS.sans(9, 800);
-    ctx.fillText(label, cx, y + 112);
+    ctx.font = FONTS.sans(8, 800);
+    ctx.fillText(label, cx, y + 44);
     ctx.fillStyle = PALETTE.parchmentLight;
-    ctx.font = FONTS.mono(20, 700);
-    ctx.fillText(value, cx, y + 134);
+    ctx.font = FONTS.mono(14, 700);
+    ctx.fillText(value, cx, y + 58);
   });
-  ctx.strokeStyle = 'rgba(241, 228, 195, 0.25)';
-  ctx.beginPath();
-  ctx.moveTo(x + 30, y + 158);
-  ctx.lineTo(x + w - 30, y + 158);
-  ctx.stroke();
-  ctx.fillStyle = PALETTE.goldGlow;
-  ctx.font = FONTS.sans(13, 800);
+  ctx.textAlign = 'right';
+  ctx.fillStyle = 'rgba(241, 228, 195, 0.66)';
+  ctx.font = FONTS.mono(9, 700);
   if (recap.floor < 5) {
-    ctx.fillText(`NEXT WING ${recap.floor + 1}/5 · ${WING_NAMES[recap.floor]}`, STAGE.width / 2, y + 184);
-    ctx.fillStyle = 'rgba(241, 228, 195, 0.66)';
-    ctx.font = FONTS.mono(10, 700);
-    ctx.fillText('PRESS ENTER TO DESCEND', STAGE.width / 2, y + 210);
+    ctx.fillText(`NEXT ${recap.floor + 1}/5 · ENTER TO DESCEND`, x + w - 20, y + 58);
   } else {
-    ctx.fillText('THE VAULT IS MAPPED · FLOOR 5/5', STAGE.width / 2, y + 184);
-    ctx.fillStyle = 'rgba(241, 228, 195, 0.66)';
-    ctx.font = FONTS.mono(10, 700);
-    ctx.fillText('PRESS ENTER FOR THE FINISH SHEET', STAGE.width / 2, y + 210);
+    ctx.fillText('FLOOR 5/5 · ENTER FOR THE SHEET', x + w - 20, y + 58);
   }
   ctx.restore();
+}
+
+/** Whole-second wing clocks that add up to the rounded final time: floors first, then the
+ *  leftover seconds go to the wings with the largest fractions. Every row is exact. */
+function exactClocks(recap, total) {
+  const raw = recap.map((entry) => entry.seconds);
+  const clocks = raw.map((value) => Math.floor(value));
+  const order = raw
+    .map((value, i) => ({ i, frac: value - Math.floor(value) }))
+    .sort((a, b) => b.frac - a.frac);
+  let left = Math.round(total) - clocks.reduce((sum, value) => sum + value, 0);
+  for (let k = 0; left > 0; k += 1, left -= 1) clocks[order[k % order.length].i] += 1;
+  return clocks;
 }
 
 export function drawFinish(ctx, run) {
@@ -118,6 +123,18 @@ export function drawFinish(ctx, run) {
     bx += block.w + 14;
   }
 
+  // The ledger: the final time split into its exact parts, so no second hides in a total.
+  // The reading part is the remainder by construction, and the parts add back to the whole.
+  const total = Math.round(seconds * 10) / 10;
+  const shownSteps = Math.round(run.stepSeconds * 10) / 10;
+  const shownRead = Math.round((total - shownSteps - run.penalties) * 10) / 10;
+  const clocks = exactClocks(run.recap, seconds);
+  const clockSum = clocks.reduce((sum, value) => sum + value, 0);
+  ctx.fillStyle = PALETTE.inkSoft;
+  ctx.font = FONTS.mono(9, 700);
+  ctx.fillText(`LEDGER ${total}s = STEPS ${shownSteps}s + PENALTIES ${run.penalties}s + READING ${shownRead}s`, 54, 212);
+  ctx.fillText(`WING CLOCKS SUM ${formatClock(clockSum)} · FINAL ${formatClock(seconds)}`, 560, 212);
+
   // The rank seal.
   ctx.fillStyle = PALETTE.gold;
   ctx.beginPath();
@@ -154,6 +171,7 @@ export function drawFinish(ctx, run) {
   ctx.stroke();
   run.recap.forEach((entry, i) => {
     const rowY = tableY + 26 + i * 20;
+    const wingClock = formatClock(clocks[i] ?? entry.seconds);
     ctx.textAlign = 'left';
     ctx.fillStyle = PALETTE.inkSoft;
     ctx.font = FONTS.mono(10, 700);
@@ -163,7 +181,7 @@ export function drawFinish(ctx, run) {
     ctx.fillText(WING_NAMES[entry.floor - 1], 104, rowY);
     ctx.textAlign = 'right';
     ctx.font = FONTS.mono(10, 700);
-    ctx.fillText(formatClock(entry.seconds), 600, rowY);
+    ctx.fillText(wingClock, 600, rowY);
     ctx.fillText(String(entry.moves), 680, rowY);
     ctx.fillText(String(entry.keys), 750, rowY);
     ctx.fillText(`${entry.mapped}%`, 830, rowY);

@@ -92,6 +92,12 @@ function padClock(run, target) {
   run.now += extra;
 }
 
+/** Top the clock to its own ledger plus a reading time: elapsed = steps + penalties + reading,
+ *  exactly, so a staged frame can never show a clock its numbers do not explain. */
+function padReading(run, seconds) {
+  padClock(run, run.stepSeconds + run.penalties + seconds);
+}
+
 /** Ink the map to exactly `percent`, filling from the player outward or fading the frontier.
  *  Used so a staged frame can show a precise fill without changing any rule. */
 function setFogPercent(run, percent) {
@@ -236,7 +242,7 @@ function coverScene(seed) {
   stageShortcutAndWrongTurn(run);
   stageExactWalk(run, 14, 87);
   padMoves(run, 87);
-  padClock(run, 72);
+  padReading(run, 8);
   stageKeeper(run, 6);
   clearNotices(run);
   holdConsequence(run, 0.45);
@@ -258,7 +264,7 @@ function escalationScene(seed) {
   useTool(run, 5);
   while (fogPercent(run.fog) < 68 && surveyStep(run)) { /* fill the map the long way */ }
   padMoves(run, 118);
-  padClock(run, 125);
+  padReading(run, 40);
   setFogPercent(run, 68);
   stageDeadEndWarning(run);
   stageKeeper(run, 9);
@@ -287,7 +293,7 @@ function proofScene(seed) {
     walkTo(run, mouth);
   }
   padMoves(run, 124);
-  padClock(run, 138);
+  padReading(run, 30);
   // The card speaks, not the flash: the wrong turn is over by now.
   run.wrong.flash = 0;
   if (run.wrong.proof) run.wrong.proof.until = run.now + 999;

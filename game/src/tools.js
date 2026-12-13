@@ -56,6 +56,8 @@ export function useTool(run, slot) {
     run.keysHeld -= 1;
     run.keysUsed += 1;
     const saved = Math.round((door.savingSteps * run.secondsPerStep) / 5) * 5;
+    door.saved = saved;
+    door.openedAt = run.now;
     run.shortcutSaving += saved;
     showProof(run.wrong, run.shortcutSaving, run.penalties, run.now);
     resetKeeperRoute(run.keeper, wing);
@@ -103,6 +105,8 @@ export function useTool(run, slot) {
     for (let i = 1; i < path.length; i += 1) {
       run.player.index = path[i];
       run.moves += 1;
+      // A retraced step costs the same as a walked one, in the ledger and on the clock.
+      run.stepSeconds += run.secondsPerStep;
       if (run.clockMode === 'scripted') run.elapsed += run.secondsPerStep;
     }
     run.wrong.retracing = false;

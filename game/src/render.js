@@ -43,6 +43,75 @@ function parchmentLayer(width, height) {
   return canvas;
 }
 
+/** The floor's own texture, drawn once per wing and cached: sand is warm and grainy, wax is
+ *  glossy with pooled sheen. It is a look, so nothing here feeds a number. */
+const floorCache = new Map();
+function floorLayer(wing, metrics, look) {
+  const key = `${look}:${wing.floor}:${Math.round(metrics.width)}x${Math.round(metrics.height)}`;
+  if (floorCache.has(key)) return floorCache.get(key);
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.ceil(metrics.width);
+  canvas.height = Math.ceil(metrics.height);
+  const ctx = canvas.getContext('2d');
+  const rand = mulberry32(hashSeed(wing.floor * 17 + look.length, 3));
+  const w = metrics.width;
+  const h = metrics.height;
+  if (look === 'sand') {
+    ctx.fillStyle = 'rgba(156, 119, 40, 0.10)';
+    ctx.fillRect(0, 0, w, h);
+    // Grains and drifted ridges: short warm strokes in rows, like wind over the floor.
+    for (let i = 0; i < Math.floor((w * h) / 260); i += 1) {
+      const x = rand() * w;
+      const y = rand() * h;
+      const len = 2 + rand() * 7;
+      ctx.strokeStyle = `rgba(126, 92, 28, ${0.06 + rand() * 0.1})`;
+      ctx.lineWidth = 0.7;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.quadraticCurveTo(x + len / 2, y - 1.2, x + len, y + (rand() - 0.5) * 1.4);
+      ctx.stroke();
+    }
+    for (let i = 0; i < 7; i += 1) {
+      const y = rand() * h;
+      ctx.strokeStyle = `rgba(156, 119, 40, ${0.1 + rand() * 0.08})`;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.bezierCurveTo(w * 0.3, y + 8, w * 0.6, y - 8, w, y + 3);
+      ctx.stroke();
+    }
+  } else {
+    // Wax: a pale sheen that runs across the floor in bands, with a few pooled glosses.
+    const sheen = ctx.createLinearGradient(0, 0, w, h);
+    sheen.addColorStop(0, 'rgba(216, 180, 94, 0.05)');
+    sheen.addColorStop(0.5, 'rgba(255, 240, 200, 0.16)');
+    sheen.addColorStop(1, 'rgba(216, 180, 94, 0.08)');
+    ctx.fillStyle = sheen;
+    ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 9; i += 1) {
+      const x = rand() * w;
+      const y = rand() * h;
+      const rx = 18 + rand() * 46;
+      const pool = ctx.createRadialGradient(x, y, 0, x, y, rx);
+      pool.addColorStop(0, 'rgba(255, 244, 214, 0.18)');
+      pool.addColorStop(1, 'rgba(255, 244, 214, 0)');
+      ctx.fillStyle = pool;
+      ctx.fillRect(x - rx, y - rx, rx * 2, rx * 2);
+    }
+    ctx.strokeStyle = 'rgba(255, 250, 230, 0.2)';
+    ctx.lineWidth = 1;
+    for (let i = 0; i < 6; i += 1) {
+      const y = rand() * h;
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(w, y + (rand() - 0.5) * 6);
+      ctx.stroke();
+    }
+  }
+  floorCache.set(key, canvas);
+  return canvas;
+}
+
 /** The pixel rectangle of a maze cell for this wing. */
 export function mazeMetrics(wing) {
   const cell = Math.min(MAZE_FRAME.width / wing.cols, MAZE_FRAME.height / wing.rows);
@@ -89,6 +158,26 @@ function inkLine(ctx, x1, y1, x2, y2, seed) {
   ctx.stroke();
 }
 
+/** A small floating label on the sheet: exact text, pinned to a cell, never a range. */
+function chip(ctx, cx, cy, text, color, background = 'rgba(252, 246, 230, 0.94)', clamp = null) {
+  ctx.save();
+  ctx.font = FONTS.mono(9, 700);
+  const w = ctx.measureText(text).width + 8;
+  const h = 13;
+  // A label on the sheet never runs off it: the center is pulled back inside the edges.
+  const left = clamp ? Math.min(clamp.right - w, Math.max(clamp.left, cx - w / 2)) : cx - w / 2;
+  ctx.fillStyle = background;
+  ctx.fillRect(left, cy - h / 2, w, h);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1;
+  ctx.strokeRect(left, cy - h / 2, w, h);
+  ctx.fillStyle = color;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, left + w / 2, cy + 0.5);
+  ctx.restore();
+}
+
 function drawExitDoor(ctx, wing, metrics) {
   const cell = metrics.cell;
   const { x, y } = cellAt(wing, wing.exit);
@@ -120,25 +209,74 @@ function drawExitDoor(ctx, wing, metrics) {
   ctx.strokeRect(cx - w / 2 + 2, cy - h / 2 + 2, w - 4, h - 4);
 }
 
-function drawExitLabel(ctx, wing, metrics, steps) {
+/** The Sluiceway on the sheet: the gate bars across the gold door, one disc per seal, each
+ *  disc filled for the keys already paid, and the exact toll and holding under it. */
+function drawGate(ctx, wing, metrics, run) {
+  const boss = run.sluiceway;
+  if (!boss || boss.seals === 0) return;
   const cell = metrics.cell;
   const { x, y } = cellAt(wing, wing.exit);
   const cx = metrics.x + (x + 0.5) * cell;
   const cy = metrics.y + (y + 0.5) * cell;
+  const need = boss.seals * 2;
+  ctx.save();
+  // The bars: a lattice over the door while the gate holds.
+  ctx.strokeStyle = 'rgba(29, 40, 64, 0.85)';
+  ctx.lineWidth = 2;
+  for (let i = -1; i <= 1; i += 1) {
+    ctx.beginPath();
+    ctx.moveTo(cx + i * cell * 0.2, cy - cell * 0.5);
+    ctx.lineTo(cx + i * cell * 0.2, cy + cell * 0.5);
+    ctx.stroke();
+  }
+  ctx.beginPath();
+  ctx.moveTo(cx - cell * 0.45, cy);
+  ctx.lineTo(cx + cell * 0.45, cy);
+  ctx.stroke();
+  // One disc per seal: paid seals are gold and solid, unpaid seals are rings.
+  const paid = 3 - boss.seals;
+  for (let i = 0; i < 3; i += 1) {
+    const sx = cx + (i - 1) * cell * 0.3;
+    const sy = Math.max(metrics.y + 8, cy - cell * 0.62);
+    ctx.beginPath();
+    ctx.arc(sx, sy, Math.max(2.6, cell * 0.09), 0, Math.PI * 2);
+    if (i < paid) {
+      ctx.fillStyle = PALETTE.gold;
+      ctx.fill();
+    }
+    ctx.strokeStyle = i < paid ? PALETTE.goldDeep : PALETTE.red;
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+  }
+  // The exact arithmetic at the gate: what it costs, what you carry, what is short.
+  const short = Math.max(0, need - run.keysHeld);
+  const text = short > 0 ? `GATE ${need} · YOU ${run.keysHeld} · SHORT ${short}` : `GATE ${need} · YOU ${run.keysHeld} · READY`;
+  chip(ctx, cx, cy + cell * 0.72, text, short > 0 ? PALETTE.red : PALETTE.green, undefined, {
+    left: metrics.x + 4,
+    right: metrics.x + metrics.width - 4,
+  });
+  ctx.restore();
+}
+
+function drawExitLabel(ctx, wing, metrics, steps) {
+  // Pinned to the sheet's top-right corner: always readable, and it never sits on the door
+  // where the gate's discs and toll chip live.
   const text = `EXIT → ${steps} steps`;
-  ctx.font = FONTS.sans(Math.max(10, Math.min(13, cell * 0.62)), 800);
-  const width = ctx.measureText(text).width + 12;
-  const left = Math.min(metrics.x + metrics.width - width - 2, Math.max(metrics.x + 2, cx - width / 2));
-  const top = Math.max(metrics.y + 2, cy - cell * 0.62 - 20);
+  ctx.save();
+  ctx.font = FONTS.sans(11, 800);
+  const width = ctx.measureText(text).width + 14;
+  const left = metrics.x + metrics.width - width - 6;
+  const top = metrics.y + 6;
   ctx.fillStyle = 'rgba(252, 246, 230, 0.94)';
   ctx.strokeStyle = PALETTE.goldDeep;
   ctx.lineWidth = 1.4;
-  ctx.fillRect(left, top, width, 17);
-  ctx.strokeRect(left, top, width, 17);
+  ctx.fillRect(left, top, width, 18);
+  ctx.strokeRect(left, top, width, 18);
   ctx.fillStyle = PALETTE.ink;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(text, left + width / 2, top + 9);
+  ctx.restore();
 }
 
 function drawKey(ctx, cx, cy, cell, taken) {
@@ -218,15 +356,20 @@ function drawThreat(ctx, wing, keeper, metrics) {
   const cell = metrics.cell;
   const dist = distanceField(wing, keeper.index);
   ctx.save();
+  // One band per step of reach: the wash gets heavier as the rings close on her, so the
+  // breadth reads as a field with a center, not a flat tint.
   for (const index of cells) {
     const { x, y } = cellAt(wing, index);
-    const ring = Math.min(1, dist[index] / Math.max(1, keeper.reach));
-    ctx.fillStyle = `rgba(161, 42, 29, ${0.06 + ring * 0.08})`;
+    const ring = dist[index];
+    const alpha = keeper.reach <= 1 ? 0.12 : 0.05 + (0.075 * ring * 2) / keeper.reach;
+    ctx.fillStyle = `rgba(161, 42, 29, ${Math.min(0.3, alpha)})`;
     ctx.fillRect(metrics.x + x * cell, metrics.y + y * cell, cell, cell);
   }
-  ctx.strokeStyle = 'rgba(161, 42, 29, 0.68)';
-  ctx.setLineDash([4, 3]);
-  ctx.lineWidth = 1.2;
+  // The reach's frontier: the dashed edge of the whole shape, heavier when you stand in it.
+  const inside = cells.includes(keeper.playerIn);
+  ctx.strokeStyle = inside ? 'rgba(161, 42, 29, 0.92)' : 'rgba(161, 42, 29, 0.68)';
+  ctx.setLineDash(inside ? [7, 3] : [4, 3]);
+  ctx.lineWidth = inside ? 1.8 : 1.2;
   for (const index of cells) {
     const { x, y } = cellAt(wing, index);
     for (const dir of DIRECTIONS) {
@@ -268,14 +411,9 @@ export function drawMaze(ctx, run) {
     }
   }
 
-  // The floor's own footing, washed over the sheet: sand sits warm and grainy, wax shines cool.
-  const footing = run.feel?.footing ?? '';
-  if (footing.startsWith('SANDKEEP')) {
-    ctx.fillStyle = 'rgba(156, 119, 40, 0.06)';
-    ctx.fillRect(metrics.x, metrics.y, metrics.width, metrics.height);
-  } else if (footing.startsWith('WAXKEEP')) {
-    ctx.fillStyle = 'rgba(216, 180, 94, 0.10)';
-    ctx.fillRect(metrics.x, metrics.y, metrics.width, metrics.height);
+  // The floor's own footing, laid over the sheet: sand sits warm and grainy, wax shines.
+  if (run.feel?.floorLook) {
+    ctx.drawImage(floorLayer(wing, metrics, run.feel.floorLook), metrics.x, metrics.y);
   }
 
   // Her threat breadth, under the walls so the ink stays on top.
@@ -327,11 +465,22 @@ export function drawMaze(ctx, run) {
   ctx.restore();
 
   drawExitDoor(ctx, wing, metrics);
+  drawGate(ctx, wing, metrics, run);
 
-  for (const door of wing.doors) drawDoor(ctx, wing, metrics, door);
+  for (const door of wing.doors) {
+    drawDoor(ctx, wing, metrics, door);
+    // The exact seconds a just-opened shortcut bought, floating at its door.
+    if (!door.locked && door.saved !== undefined && run.now - door.openedAt < 3) {
+      const at = cellRect(wing, door.a);
+      chip(ctx, at.x, at.y - cell * 0.42, `-${door.saved}s`, PALETTE.green);
+    }
+  }
   for (const key of wing.keys) {
     const at = cellRect(wing, key.index);
     drawKey(ctx, at.x, at.y, cell, key.taken);
+    if (key.taken && key.takenAt !== undefined && run.now - key.takenAt < 2) {
+      chip(ctx, at.x, at.y - cell * 0.42, '+1 KEY', PALETTE.brass);
+    }
   }
 
   // Chalk marks, in the maze as on the map.
@@ -354,23 +503,37 @@ export function drawMaze(ctx, run) {
 
   drawExitLabel(ctx, wing, metrics, run.exitSteps ?? 0);
 
-  // Keeper Vess, a small ink seal with a red thread: only when her cell is mapped.
-  if (run.fog.explored[run.keeper.index]) {
+  // Keeper Vess on the board: a red seal with a pulse ring, so the rival is a presence in
+  // the maze rather than a line of text on the rail. Her threat already shows where she is.
+  {
     const at = cellRect(wing, run.keeper.index);
+    const beat = (Math.sin(run.now * 2.4) + 1) / 2;
     ctx.save();
+    ctx.strokeStyle = `rgba(161, 42, 29, ${0.35 - beat * 0.2})`;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.arc(at.x, at.y, cell * (0.42 + beat * 0.18), 0, Math.PI * 2);
+    ctx.stroke();
     ctx.strokeStyle = PALETTE.red;
-    ctx.fillStyle = 'rgba(161, 42, 29, 0.16)';
+    ctx.fillStyle = 'rgba(161, 42, 29, 0.2)';
     ctx.lineWidth = 1.6;
     ctx.beginPath();
     ctx.arc(at.x, at.y, cell * 0.3, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = PALETTE.red;
-    ctx.font = FONTS.body(Math.max(6, cell * 0.3), 700);
+    ctx.font = FONTS.display(Math.max(7, cell * 0.34));
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('V', at.x, at.y + 0.5);
     ctx.restore();
+    // Her exact distance to the door, beside the seal: the rival's standing in one number.
+    chip(ctx, at.x, at.y - cell * 0.52, `${run.keeper.gap} ${run.keeper.gap === 1 ? 'step' : 'steps'}`, PALETTE.red);
+  }
+  // The lantern's remaining exact seconds, while it burns.
+  if (run.tools.lanternUntil > run.now) {
+    const at = cellRect(wing, run.player.index);
+    chip(ctx, at.x, at.y - cell * 0.55, `${Math.ceil(run.tools.lanternUntil - run.now)}s`, PALETTE.goldDeep);
   }
 
   // The quill, nudged by the bump when a wall refuses.

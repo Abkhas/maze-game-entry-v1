@@ -85,20 +85,21 @@ function draw() {
   drawHud(ctx, run);
   drawNotice(ctx, run);
   // The consequence on the sheet: the penalty tag and its flash, under the ledger card.
-  drawWrongTurn(ctx, run.wrong, (index) => cellRect(run.wing, index), STAGE, run.now);
+  drawWrongTurn(ctx, run.wrong, (index) => cellRect(run.wing, index), STAGE, run.now, run.wing);
   if (run.wrong.warning) {
     // Drawn over the maze frame so it reads like a note pinned to the sheet.
     const metrics = mazeMetrics(run.wing);
     drawWarning(ctx, run.wrong, { x: metrics.x, y: metrics.y, width: metrics.width });
   }
   if (run.wrong.proof) {
+    // The proof is a board stamp, not a modal: one line of exact seconds on the sheet's
+    // bottom-left corner, so the maze stays readable while the consequence speaks.
     const metrics = mazeMetrics(run.wing);
-    const w = 320;
-    const h = 190;
+    const h = 24;
     drawProof(ctx, run.wrong.proof, {
-      x: metrics.x + (metrics.width - w) / 2,
-      y: metrics.y + (metrics.height - h) / 2,
-      width: w,
+      x: metrics.x + 6,
+      y: metrics.y + metrics.height - h - 6,
+      width: Math.min(metrics.width - 12, 268),
       height: h,
     });
   }

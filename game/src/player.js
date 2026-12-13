@@ -90,6 +90,7 @@ export function stepPlayer(run, dir) {
   const key = wing.keys.find((entry) => entry.index === next && !entry.taken);
   if (key) {
     key.taken = true;
+    key.takenAt = run.now;
     run.keysFound += 1;
     run.keysHeld += 1;
     markDeadEndPaid(run.wrong);

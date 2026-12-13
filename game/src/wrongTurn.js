@@ -3,7 +3,7 @@
 // A dead end that pays a key is a find, not a mistake, and a string retrace never spills.
 
 import { PALETTE, FONTS, WRONG_TURN_PENALTY, WARNING_SECONDS } from './config.js';
-import { openNeighbors, cellAt } from './vaultGen.js';
+import { openNeighbors, cellAt, distanceField } from './vaultGen.js';
 
 export function createWrongTurn() {
   return {
@@ -88,27 +88,46 @@ export function updateWrongTurn(wrong, dt, now) {
 
 export function drawWarning(ctx, wrong, rect) {
   if (!wrong.warning) return;
+  // A small ribbon on the sheet's top edge: it warns without covering the maze.
   const { x, y, width } = rect;
-  const w = Math.min(360, width - 24);
-  const h = 44;
-  const bx = x + (width - w) / 2;
-  const by = y + 10;
+  const text = `${wrong.warning.title} — ${wrong.warning.detail}`;
   ctx.save();
+  ctx.font = FONTS.sans(11, 800);
+  const w = Math.min(width - 24, ctx.measureText(text).width + 24);
+  const h = 22;
+  const bx = x + (width - w) / 2;
+  const by = y + 6;
   ctx.fillStyle = 'rgba(252, 246, 230, 0.96)';
   ctx.strokeStyle = PALETTE.red;
-  ctx.lineWidth = 2;
+  ctx.lineWidth = 1.4;
   ctx.fillRect(bx, by, w, h);
   ctx.strokeRect(bx, by, w, h);
   ctx.fillStyle = PALETTE.red;
-  ctx.font = FONTS.sans(14, 800);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(`${wrong.warning.title} — ${wrong.warning.detail}`, bx + w / 2, by + h / 2 + 1);
+  ctx.fillText(text, bx + w / 2, by + h / 2 + 1);
   ctx.restore();
 }
 
-export function drawWrongTurn(ctx, wrong, cellRect, stage, now = 0) {
+export function drawWrongTurn(ctx, wrong, cellRect, stage, now = 0, wing = null) {
   ctx.save();
+  // The surge: a red wavefront running out along the corridors from the cell that spilled
+  // the seconds, growing as the flash burns down. It is the consequence moving, not a tint.
+  if (wrong.flash > 0 && wing) {
+    const origin = wrong.markers.length > 0 ? wrong.markers[wrong.markers.length - 1].index : -1;
+    if (origin >= 0) {
+      const dist = distanceField(wing, origin);
+      const grow = (1 - wrong.flash) * 7;
+      for (let index = 0; index < dist.length; index += 1) {
+        if (dist[index] < 0) continue;
+        const band = Math.abs(dist[index] - grow);
+        if (band > 0.75) continue;
+        const at = cellRect(index);
+        ctx.fillStyle = `rgba(217, 72, 47, ${wrong.flash * 0.42 * (1 - band / 0.75)})`;
+        ctx.fillRect(at.x - at.size / 2, at.y - at.size / 2, at.size, at.size);
+      }
+    }
+  }
   for (const marker of wrong.markers) {
     if (marker.until <= now) continue;
     const at = cellRect(marker.index);
@@ -123,17 +142,16 @@ export function drawWrongTurn(ctx, wrong, cellRect, stage, now = 0) {
     ctx.fillText(text, at.x, at.y - 16);
   }
   if (wrong.flash > 0) {
-    const alpha = wrong.flash * 0.55;
+    const alpha = wrong.flash * 0.3;
     ctx.strokeStyle = `rgba(217, 72, 47, ${alpha})`;
-    ctx.lineWidth = 16;
-    ctx.strokeRect(8, 8, stage.width - 16, stage.height - 16);
-    ctx.fillStyle = `rgba(217, 72, 47, ${alpha * 0.12})`;
-    ctx.fillRect(0, 0, stage.width, stage.height);
+    ctx.lineWidth = 10;
+    ctx.strokeRect(4, 4, stage.width - 8, stage.height - 8);
   }
   ctx.restore();
 }
 
-/** The three-number proof card: what the shortcut saved, what the wrong turn cost, the net. */
+/** The three-number proof stamp: what the shortcut saved, what the wrong turn cost, the net.
+ *  One line of exact seconds, signed so the words and the signs always agree. */
 export function drawProof(ctx, proof, rect) {
   if (!proof) return;
   const { x, y, width, height } = rect;
@@ -141,25 +159,28 @@ export function drawProof(ctx, proof, rect) {
   ctx.fillStyle = 'rgba(29, 40, 64, 0.94)';
   ctx.fillRect(x, y, width, height);
   ctx.strokeStyle = PALETTE.gold;
-  ctx.lineWidth = 2;
-  ctx.strokeRect(x + 4, y + 4, width - 8, height - 8);
-  ctx.textAlign = 'center';
+  ctx.lineWidth = 1.4;
+  ctx.strokeRect(x + 2, y + 2, width - 4, height - 4);
+  ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   // Sign and word agree: a net gain reads -Ns SAVED, a net loss reads +Ns LOST.
   const net = proof.net >= 0 ? `-${proof.net}s SAVED` : `+${-proof.net}s LOST`;
-  const rows = [
-    { label: 'SHORTCUT SAVED', value: `-${proof.saved}s`, color: PALETTE.goldGlow },
-    { label: 'WRONG TURN', value: `+${proof.cost}s`, color: PALETTE.redBright },
-    { label: 'NET ON THE CLOCK', value: net, color: proof.net >= 0 ? PALETTE.paperWhite : PALETTE.redBright },
+  const segments = [
+    { text: `-${proof.saved}s`, color: PALETTE.goldGlow },
+    { text: `+${proof.cost}s`, color: PALETTE.redBright },
+    { text: net, color: proof.net >= 0 ? PALETTE.paperWhite : PALETTE.redBright },
   ];
-  rows.forEach((row, i) => {
-    const cy = y + height * (0.18 + i * 0.3);
-    ctx.fillStyle = row.color;
-    ctx.font = FONTS.display(46 - i * 4);
-    ctx.fillText(row.value, x + width / 2, cy);
-    ctx.fillStyle = 'rgba(252, 246, 230, 0.72)';
-    ctx.font = FONTS.sans(11, 700);
-    ctx.fillText(row.label, x + width / 2, cy + 32);
-  });
+  let cx = x + 8;
+  for (const segment of segments) {
+    ctx.font = FONTS.mono(11, 700);
+    ctx.fillStyle = segment.color;
+    ctx.fillText(segment.text, cx, y + height / 2);
+    cx += ctx.measureText(segment.text).width + 7;
+    if (segment !== segments[segments.length - 1]) {
+      ctx.fillStyle = 'rgba(252, 246, 230, 0.4)';
+      ctx.fillText('·', cx, y + height / 2);
+      cx += 7;
+    }
+  }
   ctx.restore();
 }

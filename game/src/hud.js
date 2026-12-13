@@ -36,6 +36,18 @@ function panel(ctx, x, y, w, h, title) {
   ctx.restore();
 }
 
+/** Draw text at the largest size that fits the width, never smaller than `min`. */
+function fit(ctx, text, font, width, min = 6) {
+  let size = font.size ?? 9;
+  const set = () => ctx.font = font.make(size);
+  set();
+  while (ctx.measureText(text).width > width && size > min) {
+    size -= 0.5;
+    set();
+  }
+  return text;
+}
+
 function wrap(ctx, text, width) {
   const words = text.split(' ');
   const lines = [];
@@ -73,7 +85,8 @@ function drawTopBar(ctx, run) {
 
   // The big numbers: timer, moves, keys, floor.
   const stats = [
-    { label: 'TIMER', value: formatClock(run.elapsed), w: 92, color: run.wrongTurns > 0 ? PALETTE.goldGlow : PALETTE.parchmentLight },
+    // The timer's own arithmetic on its face: the clock, and the seconds of it that are penalties.
+    { label: run.penalties > 0 ? `TIMER +${run.penalties}s` : 'TIMER', value: formatClock(run.elapsed), w: 104, color: run.wrongTurns > 0 ? PALETTE.goldGlow : PALETTE.parchmentLight },
     { label: 'MOVES', value: String(run.moves), w: 70 },
     { label: 'KEYS', value: String(run.keysHeld), w: 58 },
     { label: 'FLOOR', value: `${run.floor}/5`, w: 62 },
@@ -101,7 +114,7 @@ function drawTopBar(ctx, run) {
 }
 
 function drawDecision(ctx, run) {
-  const box = { x: LEFT.x, y: LEFT.y, w: LEFT.w, h: 192 };
+  const box = { x: LEFT.x, y: LEFT.y, w: LEFT.w, h: 208 };
   panel(ctx, box.x, box.y, box.w, box.h, 'DECISION');
 
   const door = nearestDoor(run);
@@ -114,21 +127,15 @@ function drawDecision(ctx, run) {
 
   ctx.save();
   ctx.fillStyle = PALETTE.ink;
-  ctx.font = FONTS.display(13);
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
-  const lines = wrap(ctx, headline, box.w - 14);
-  let ty = box.y + 27;
-  for (const line of lines.slice(0, 2)) {
-    ctx.fillText(line, box.x + 7, ty);
-    ty += 15;
-  }
+  fit(ctx, headline, { size: 13, make: (s) => FONTS.display(s) }, box.w - 14, 9);
+  ctx.fillText(headline, box.x + 7, box.y + 27);
+  let ty = box.y + 43;
   ctx.fillStyle = PALETTE.red;
-  ctx.font = FONTS.sans(8.5, 700);
-  for (const line of wrap(ctx, lossLine, box.w - 14).slice(0, 2)) {
-    ctx.fillText(line, box.x + 7, ty);
-    ty += 11;
-  }
+  fit(ctx, lossLine, { size: 8.5, make: (s) => FONTS.sans(s, 700) }, box.w - 14, 6.5);
+  ctx.fillText(lossLine, box.x + 7, ty);
+  ty += 13;
 
   // The priced options: exact payoff and exact loss, the safe one marked.
   const options = [];
@@ -148,10 +155,19 @@ function drawDecision(ctx, run) {
     loss: 'no key spent', safe: true,
   });
 
-  ty += 4;
+  // The run's ledger, exact: the clock is the steps at this footing plus the penalties, and
+  // in a live run the rest is reading time - never a number that hides in a total.
+  const ledgerSteps = run.stepSeconds;
+  const reading = Math.max(0, run.elapsed - ledgerSteps - run.penalties);
+  ctx.fillStyle = PALETTE.inkSoft;
+  const ledgerLine = `STEPS ${ledgerSteps.toFixed(1)}s + PEN ${run.penalties}s + READ ${reading.toFixed(0)}s`;
+  fit(ctx, ledgerLine, { size: 8, make: (s) => FONTS.mono(s, 700) }, box.w - 14, 5.5);
+  ctx.fillText(ledgerLine, box.x + 7, ty);
+  ty += 12;
   options.forEach((option, i) => {
     option.n = String(i + 1);
     ctx.fillStyle = option.safe ? 'rgba(62, 107, 68, 0.12)' : 'rgba(214, 161, 29, 0.10)';
+
     ctx.fillRect(box.x + 5, ty, box.w - 10, 34);
     ctx.strokeStyle = option.safe ? PALETTE.green : 'rgba(29, 40, 64, 0.25)';
     ctx.lineWidth = 1;
@@ -159,7 +175,7 @@ function drawDecision(ctx, run) {
     ctx.fillStyle = PALETTE.ink;
     ctx.font = FONTS.mono(10, 700);
     ctx.fillText(`${option.n}`, box.x + 9, ty + 4);
-    ctx.font = FONTS.sans(9, 800);
+    fit(ctx, option.name, { size: 9, make: (s) => FONTS.sans(s, 800) }, box.w - 30, 7);
     ctx.fillText(option.name, box.x + 20, ty + 4);
     if (option.safe) {
       ctx.fillStyle = PALETTE.green;
@@ -169,9 +185,10 @@ function drawDecision(ctx, run) {
       ctx.textAlign = 'left';
     }
     ctx.fillStyle = PALETTE.inkSoft;
-    ctx.font = FONTS.mono(8, 700);
+    fit(ctx, option.payoff, { size: 8, make: (s) => FONTS.mono(s, 700) }, box.w - 18, 6);
     ctx.fillText(option.payoff, box.x + 9, ty + 17);
     ctx.fillStyle = PALETTE.red;
+    fit(ctx, option.loss, { size: 8, make: (s) => FONTS.mono(s, 700) }, box.w - 18, 6);
     ctx.fillText(option.loss, box.x + 9, ty + 26);
     ty += 38;
   });
@@ -179,7 +196,7 @@ function drawDecision(ctx, run) {
 }
 
 function drawRules(ctx, run) {
-  const y = LEFT.y + 200;
+  const y = LEFT.y + 216;
   const box = { x: LEFT.x, y, w: LEFT.w, h: 178 };
   panel(ctx, box.x, box.y, box.w, box.h, 'THE LOOP');
   ctx.save();
@@ -187,7 +204,7 @@ function drawRules(ctx, run) {
   const rules = [
     ['KEYS', 'open shortcut doors'],
     ['WRONG TURN', `+${run.wrongTurnPenalty}s on the clock`],
-    ['FOOTING', `${run.feel?.footing ?? 'HARD FLAGSTONE'} · ${run.secondsPerStep}s`],
+    [`FOOTING · ${run.secondsPerStep}s`, `${run.feel?.footing ?? 'HARD FLAGSTONE'}`],
     ['MAP', 'fills as you go'],
     ['STRING', 'back to the junction'],
     ['LANTERN', 'widens the reveal'],
@@ -198,7 +215,7 @@ function drawRules(ctx, run) {
     ctx.font = FONTS.sans(9, 800);
     ctx.fillText(head, box.x + 7, ty);
     ctx.fillStyle = PALETTE.inkSoft;
-    ctx.font = FONTS.body(9, 400);
+    fit(ctx, detail, { size: 9, make: (s) => FONTS.body(s, 400) }, box.w - 14, 6);
     ctx.fillText(detail, box.x + 7, ty + 10);
     ty += 23;
   }
@@ -207,7 +224,7 @@ function drawRules(ctx, run) {
 
 /** The rank seal at the foot of the left rail: where the run stands right now. */
 function drawRankSeal(ctx, run) {
-  const y = LEFT.y + 200 + 178;
+  const y = LEFT.y + 216 + 178;
   const box = { x: LEFT.x, y, w: LEFT.w, h: STAGE.height - LAYOUT.hotbarHeight - LAYOUT.footerHeight - y - LAYOUT.gutter };
   panel(ctx, box.x, box.y, box.w, box.h, 'RANK NOW');
   const rank = rankFor(run.elapsed, run.spec.parSeconds);
@@ -232,8 +249,9 @@ function drawRankSeal(ctx, run) {
   title.forEach((line, i) => ctx.fillText(line, box.x + 62, box.y + 40 + i * 12));
   ctx.fillStyle = PALETTE.inkSoft;
   ctx.font = FONTS.mono(8.5, 700);
-  ctx.fillText(`PAR ${formatClock(run.spec.parSeconds)}`, box.x + 8, box.y + 92);
-  ctx.fillText(`${run.wrongTurns} WRONG TURNS · ${run.shortcutSaving}s SAVED`, box.x + 8, box.y + 106);
+  ctx.fillText(`PAR ${formatClock(run.spec.parSeconds)}`, box.x + 8, box.y + 78);
+  fit(ctx, `${run.wrongTurns} WRONG TURNS · ${run.shortcutSaving}s SAVED`, { size: 8.5, make: (s) => FONTS.mono(s, 700) }, box.w - 14, 6);
+  ctx.fillText(`${run.wrongTurns} WRONG TURNS · ${run.shortcutSaving}s SAVED`, box.x + 8, box.y + 92);
   ctx.restore();
 }
 
@@ -247,63 +265,56 @@ function drawRightRail(ctx, run) {
   }, { x: mapBox.x + 6, y: mapBox.y + 25, width: mapBox.w - 12, height: mapBox.w - 12 });
   ctx.save();
   ctx.fillStyle = PALETTE.ink;
-  ctx.font = FONTS.mono(14, 700);
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillText(`MAPPED ${percent}%`, mapBox.x + 7, mapBox.y + mapBox.h - 15);
+  const mappedLine = `MAPPED ${percent}%`;
+  fit(ctx, mappedLine, { size: 13, make: (s) => FONTS.mono(s, 700) }, mapBox.w - 14, 9);
+  ctx.fillText(mappedLine, mapBox.x + 7, mapBox.y + mapBox.h - 15);
   drawFogLegend(ctx, { x: mapBox.x + 7, y: mapBox.y + mapBox.h - 4 });
   ctx.restore();
 
   const keeperY = mapBox.y + mapBox.h + 8;
-  panel(ctx, RIGHT.x, keeperY, RIGHT.w, 134, 'KEEPER VESS');
+  panel(ctx, RIGHT.x, keeperY, RIGHT.w, 148, 'KEEPER VESS');
   ctx.save();
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = PALETTE.red;
-  ctx.font = FONTS.sans(9, 800);
+  fit(ctx, keeperLine(run.keeper), { size: 9, make: (s) => FONTS.sans(s, 800) }, RIGHT.w - 14, 6.5);
   ctx.fillText(keeperLine(run.keeper), RIGHT.x + 7, keeperY + 31);
-  // The exact breadth of her threat: the same cell list the maze washes red.
+  // The exact breadth of her threat: the same cell list the maze washes red, wrapped so
+  // every word survives the narrow rail.
   const threat = threatLine(run.wing, run.keeper, run.player.index);
   ctx.fillStyle = PALETTE.inkSoft;
-  let threatSize = 8.5;
-  ctx.font = FONTS.mono(threatSize, 700);
-  while (ctx.measureText(threat).width > RIGHT.w - 14 && threatSize > 6) {
-    threatSize -= 0.5;
-    ctx.font = FONTS.mono(threatSize, 700);
-  }
-  ctx.fillText(threat, RIGHT.x + 7, keeperY + 57);
+  ctx.font = FONTS.mono(8, 700);
+  const threatLines = wrap(ctx, threat, RIGHT.w - 14).slice(0, 2);
+  threatLines.forEach((line, i) => ctx.fillText(line, RIGHT.x + 7, keeperY + 46 + i * 10));
   if (run.keeper.event) {
     ctx.fillStyle = PALETTE.paperWhite;
-    ctx.fillRect(RIGHT.x + 5, keeperY + 39, RIGHT.w - 10, 13);
+    ctx.fillRect(RIGHT.x + 5, keeperY + 66, RIGHT.w - 10, 13);
     ctx.fillStyle = PALETTE.red;
-    let size = 8.5;
-    ctx.font = FONTS.sans(size, 800);
-    while (ctx.measureText(run.keeper.event).width > RIGHT.w - 18 && size > 6) {
-      size -= 0.5;
-      ctx.font = FONTS.sans(size, 800);
-    }
-    ctx.fillText(run.keeper.event, RIGHT.x + 8, keeperY + 46);
+    fit(ctx, run.keeper.event, { size: 8.5, make: (s) => FONTS.sans(s, 800) }, RIGHT.w - 18, 6);
+    ctx.fillText(run.keeper.event, RIGHT.x + 8, keeperY + 73);
   }
   // The three-row rival table.
   ctx.fillStyle = PALETTE.inkSoft;
   ctx.font = FONTS.mono(8.5, 700);
-  ctx.fillText('WING', RIGHT.x + 7, keeperY + 66);
-  ctx.fillText('VESS', RIGHT.x + 70, keeperY + 66);
-  ctx.fillText('YOU', RIGHT.x + 132, keeperY + 66);
-  let rowY = keeperY + 82;
+  ctx.fillText('WING', RIGHT.x + 7, keeperY + 86);
+  ctx.fillText('VESS', RIGHT.x + 52, keeperY + 86);
+  ctx.fillText('YOU', RIGHT.x + 96, keeperY + 86);
+  let rowY = keeperY + 100;
   for (const row of rivalTimes(run)) {
     const live = row.floor === run.floor;
     ctx.fillStyle = live ? PALETTE.ink : PALETTE.inkSoft;
     ctx.font = FONTS.mono(9.5, live ? 700 : 400);
     ctx.fillText(`${row.floor}`, RIGHT.x + 7, rowY);
-    ctx.fillText(formatClock(row.vess), RIGHT.x + 70, rowY);
-    ctx.fillText(row.you === null ? '--:--' : formatClock(row.you), RIGHT.x + 132, rowY);
+    ctx.fillText(formatClock(row.vess), RIGHT.x + 52, rowY);
+    ctx.fillText(row.you === null ? '--:--' : formatClock(row.you), RIGHT.x + 96, rowY);
     rowY += 14;
   }
   ctx.restore();
 
   // The bottom camera: on the gated wing it is the Sluiceway, elsewhere the run's tally.
-  const tallyY = keeperY + 142;
+  const tallyY = keeperY + 156;
   const tallyH = STAGE.height - LAYOUT.hotbarHeight - LAYOUT.footerHeight - tallyY - LAYOUT.gutter;
   if (run.sluiceway) {
     drawSluice(ctx, run, tallyY, tallyH);
@@ -325,7 +336,7 @@ function drawRightRail(ctx, run) {
     ctx.font = FONTS.sans(8.5, 700);
     ctx.fillText(label, RIGHT.x + 7, ty);
     ctx.fillStyle = PALETTE.ink;
-    ctx.font = FONTS.mono(10, 700);
+    fit(ctx, value, { size: 10, make: (s) => FONTS.mono(s, 700) }, RIGHT.w - 14 - ctx.measureText(label).width, 6);
     ctx.textAlign = 'right';
     ctx.fillText(value, RIGHT.x + RIGHT.w - 7, ty);
     ctx.textAlign = 'left';
@@ -386,8 +397,12 @@ function drawHotbar(ctx, run) {
     ctx.fillStyle = count > 0 ? PALETTE.ink : PALETTE.inkFaint;
     ctx.font = FONTS.sans(9.5, 800);
     ctx.fillText(tool.name, x + 19, y + 13);
-    ctx.font = FONTS.mono(10, 700);
-    ctx.fillText(`x${count}`, x + slotW - 26, y + 13);
+    // The tier is the rack's depth: base one, plus one for every charm feeding this tool.
+    const tier = 1 + run.charms.filter((charm) => charm.tool === tool.id).length;
+    ctx.font = FONTS.mono(9, 700);
+    ctx.textAlign = 'right';
+    ctx.fillText(`T${tier} · x${count}`, x + slotW - 8, y + 13);
+    ctx.textAlign = 'left';
     ctx.fillStyle = PALETTE.inkSoft;
     ctx.font = FONTS.sans(7.5, 600);
     ctx.fillText(tool.cost, x + 7, y + 26);

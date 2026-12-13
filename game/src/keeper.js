@@ -16,6 +16,8 @@ export function createKeeper(wing, stride = 2) {
     event: '',
     eventAge: 0,
     eventAhead: false,
+    // Whether the player stood inside her reach at the last sync: the board's edge reads it.
+    playerIn: false,
   };
 }
 
@@ -65,6 +67,8 @@ export function updateKeeper(keeper, wing, playerIndex, moves) {
 
 /** Re-read her live standing without moving her (called every frame). */
 export function syncKeeper(keeper, wing, playerIndex) {
+  const herDist = distanceField(wing, keeper.index)[playerIndex];
+  keeper.playerIn = herDist >= 0 && herDist <= keeper.reach;
   const herSteps = stepsToExit(wing, keeper.index);
   const playerSteps = stepsToExit(wing, playerIndex);
   const gap = herSteps - playerSteps;

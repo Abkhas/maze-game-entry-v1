@@ -6,7 +6,7 @@ export const STAGE = { width: 1024, height: 640 };
 // The stage is split into a top bar, two rails, the maze frame, the tool hotbar and the spec strip.
 export const LAYOUT = {
   topBarHeight: 46,
-  railWidth: 188,
+  railWidth: 148,
   hotbarHeight: 36,
   footerHeight: 46,
   gutter: 8,
@@ -75,20 +75,22 @@ export const WRONG_TURN_PENALTY = 10;
 // Wax is slick: a step costs less, Vess strides every move, and a wrong turn is brittle.
 // The first two wings are the plain vault, and the Deep Vault's footing is its own.
 export const WING_FEEL = {
-  3: { secondsPerStep: 0.75, keeperStride: 3, wrongTurnPenalty: 10, footing: 'SANDKEEP · HEAVY SAND' },
-  4: { secondsPerStep: 0.5, keeperStride: 1, wrongTurnPenalty: 13, footing: 'WAXKEEP · SLICK FLOOR' },
+  3: { secondsPerStep: 0.75, keeperStride: 3, wrongTurnPenalty: 10, footing: 'SANDKEEP · HEAVY SAND', floorLook: 'sand' },
+  4: { secondsPerStep: 0.5, keeperStride: 1, wrongTurnPenalty: 13, footing: 'WAXKEEP · SLICK FLOOR', floorLook: 'wax' },
 };
 export const REVEAL_RADIUS = 1;
 export const LANTERN_RADIUS = 2;
 export const LANTERN_SECONDS = 18;
 export const WARNING_SECONDS = 2.6;
 
+// Every tool's exact price, written as what one use spends. The hotbar prints these beside
+// the live count and the tier, so a use is never a surprise.
 export const TOOLS = [
-  { id: 'key', name: 'KEY', cost: 'opens door' },
-  { id: 'compass', name: 'COMPASS', cost: '1 per wing' },
-  { id: 'chalk', name: 'CHALK', cost: 'marks cell' },
-  { id: 'string', name: 'STRING', cost: 'to junction' },
-  { id: 'lantern', name: 'LANTERN', cost: 'fog radius' },
+  { id: 'key', name: 'KEY', cost: 'PRICE 1 BRASS KEY' },
+  { id: 'compass', name: 'COMPASS', cost: 'PRICE 1 USE · 1 DOOR' },
+  { id: 'chalk', name: 'CHALK', cost: 'PRICE 1 MARK' },
+  { id: 'string', name: 'STRING', cost: 'PRICE 1 RETRACE' },
+  { id: 'lantern', name: 'LANTERN', cost: 'PRICE 1 LIGHT · 18s' },
 ];
 
 export const RANK_LADDER = [

@@ -131,14 +131,14 @@ export function drawFogMap(ctx, fog, wing, view, rect) {
 export function drawFogLegend(ctx, rect) {
   ctx.save();
   ctx.fillStyle = PALETTE.inkSoft;
-  ctx.font = FONTS.sans(8.5, 600);
+  ctx.font = FONTS.sans(7.5, 600);
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillText('BRIGHT: MAPPED', rect.x, rect.y);
+  ctx.fillText('MAPPED', rect.x, rect.y);
   ctx.fillStyle = PALETTE.fog;
-  ctx.fillRect(rect.x + 78, rect.y - 4, 7, 7);
+  ctx.fillRect(rect.x + 50, rect.y - 3.5, 6, 6);
   ctx.fillStyle = PALETTE.inkSoft;
-  ctx.fillText('DARK: UNSEEN', rect.x + 89, rect.y);
+  ctx.fillText('UNSEEN', rect.x + 60, rect.y);
   ctx.restore();
 }
 
