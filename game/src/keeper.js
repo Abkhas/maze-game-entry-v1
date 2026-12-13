@@ -9,6 +9,7 @@ export function createKeeper(wing) {
     index: wing.start,
     state: 'RESTING',
     gap: 0,
+    reach: threatReach(wing.floor),
     route: shortestPath(wing, wing.start, wing.exit),
     routeAt: 0,
     stride: 2,
@@ -26,6 +27,28 @@ export function resetKeeperRoute(keeper, wing, fromIndex = keeper.index) {
 
 function stepsToExit(wing, index) {
   return distanceField(wing, index)[wing.exit];
+}
+
+/** How far her threat reaches, in steps: one on the first two wings, one more every two after. */
+export function threatReach(floor) {
+  return 1 + Math.floor((floor - 1) / 2);
+}
+
+/** Every cell her reach covers from where she stands, her own cell aside, counted in the grid. */
+export function threatCells(wing, keeper) {
+  const dist = distanceField(wing, keeper.index);
+  const cells = [];
+  for (let index = 0; index < dist.length; index += 1) {
+    if (index === keeper.index) continue;
+    if (dist[index] >= 0 && dist[index] <= keeper.reach) cells.push(index);
+  }
+  return cells;
+}
+
+/** The rail line: the reach, the exact number of cells it covers, and whether you stand in it. */
+export function threatLine(wing, keeper, playerIndex) {
+  const cells = threatCells(wing, keeper);
+  return `THREAT R${keeper.reach} · ${cells.length} CELLS · YOU ${cells.includes(playerIndex) ? 'INSIDE' : 'CLEAR'}`;
 }
 
 /**

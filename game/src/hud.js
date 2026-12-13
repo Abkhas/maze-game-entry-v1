@@ -4,7 +4,7 @@
 
 import { STAGE, LAYOUT, MAZE_FRAME, PALETTE, FONTS, TOOLS, formatClock, rankFor } from './config.js';
 import { fogPercent, drawFogMap, drawFogLegend } from './fogMap.js';
-import { keeperLine, rivalTimes } from './keeper.js';
+import { keeperLine, rivalTimes, threatLine } from './keeper.js';
 import { nearestDoor, nearestKey } from './player.js';
 import { toolLabel } from './tools.js';
 import { specLine } from './spec.js';
@@ -259,6 +259,16 @@ function drawRightRail(ctx, run) {
   ctx.fillStyle = PALETTE.red;
   ctx.font = FONTS.sans(9, 800);
   ctx.fillText(keeperLine(run.keeper), RIGHT.x + 7, keeperY + 31);
+  // The exact breadth of her threat: the same cell list the maze washes red.
+  const threat = threatLine(run.wing, run.keeper, run.player.index);
+  ctx.fillStyle = PALETTE.inkSoft;
+  let threatSize = 8.5;
+  ctx.font = FONTS.mono(threatSize, 700);
+  while (ctx.measureText(threat).width > RIGHT.w - 14 && threatSize > 6) {
+    threatSize -= 0.5;
+    ctx.font = FONTS.mono(threatSize, 700);
+  }
+  ctx.fillText(threat, RIGHT.x + 7, keeperY + 57);
   if (run.keeper.event) {
     ctx.fillStyle = PALETTE.paperWhite;
     ctx.fillRect(RIGHT.x + 5, keeperY + 39, RIGHT.w - 10, 13);

@@ -3,7 +3,8 @@
 // frame, so the maze is read at a glance like a sheet on a desk.
 
 import { MAZE_FRAME, PALETTE, FONTS } from './config.js';
-import { cellAt, roomAt } from './vaultGen.js';
+import { cellAt, roomAt, cellIndex, inBounds, DIRECTIONS } from './vaultGen.js';
+import { threatCells } from './keeper.js';
 import { drawTrail, drawQuill } from './inkTrail.js';
 import { mulberry32, hashSeed } from './rng.js';
 
@@ -205,6 +206,44 @@ function drawDoor(ctx, wing, metrics, door) {
   ctx.restore();
 }
 
+/**
+ * The physical breadth of Vess's threat: every cell her reach covers is washed red, and the edge
+ * of the reach is a dashed line across each open side, so the breadth is a shape you can read.
+ * The cells are the same list the rail counts, so the drawing and the number always agree.
+ */
+function drawThreat(ctx, wing, keeper, metrics) {
+  const cells = threatCells(wing, keeper);
+  const set = new Set(cells);
+  const cell = metrics.cell;
+  ctx.save();
+  for (const index of cells) {
+    const { x, y } = cellAt(wing, index);
+    ctx.fillStyle = 'rgba(161, 42, 29, 0.1)';
+    ctx.fillRect(metrics.x + x * cell, metrics.y + y * cell, cell, cell);
+  }
+  ctx.strokeStyle = 'rgba(161, 42, 29, 0.68)';
+  ctx.setLineDash([4, 3]);
+  ctx.lineWidth = 1.2;
+  for (const index of cells) {
+    const { x, y } = cellAt(wing, index);
+    for (const dir of DIRECTIONS) {
+      if (wing.cells[index][dir.key]) continue;
+      const nx = x + dir.dx;
+      const ny = y + dir.dy;
+      if (!inBounds(wing, nx, ny) || set.has(cellIndex(wing, nx, ny))) continue;
+      const px = metrics.x + x * cell;
+      const py = metrics.y + y * cell;
+      ctx.beginPath();
+      if (dir.key === 'n') { ctx.moveTo(px, py); ctx.lineTo(px + cell, py); }
+      if (dir.key === 's') { ctx.moveTo(px, py + cell); ctx.lineTo(px + cell, py + cell); }
+      if (dir.key === 'w') { ctx.moveTo(px, py); ctx.lineTo(px, py + cell); }
+      if (dir.key === 'e') { ctx.moveTo(px + cell, py); ctx.lineTo(px + cell, py + cell); }
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
 export function drawMaze(ctx, run) {
   const wing = run.wing;
   const metrics = mazeMetrics(wing);
@@ -225,6 +264,9 @@ export function drawMaze(ctx, run) {
       ctx.fillRect(metrics.x + x * cell, metrics.y + y * cell, cell, cell);
     }
   }
+
+  // Her threat breadth, under the walls so the ink stays on top.
+  if (run.keeper) drawThreat(ctx, wing, run.keeper, metrics);
 
   // Named chambers, in small caps along the floor.
   for (const room of wing.rooms) {
