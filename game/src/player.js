@@ -72,13 +72,15 @@ export function stepPlayer(run, dir) {
   const penaltiesBefore = run.penalties;
   noteExit(run.wrong, run, wing, previous, next, run.now);
   // The clock charges a wrong turn at once, the same in a live run and a staged one.
-  if (run.clockMode === 'scripted' && run.penalties > penaltiesBefore) {
+  if (run.penalties > penaltiesBefore) {
     run.elapsed += run.penalties - penaltiesBefore;
   }
   player.index = next;
   player.moveFrom = previous;
   player.moveProgress = 0;
   run.moves += 1;
+  // The exact seconds the steps have cost this run, at each wing's own footing.
+  run.stepSeconds += run.secondsPerStep;
   if (run.clockMode === 'scripted') run.elapsed += run.secondsPerStep;
   pushTrail(run.trail, next, dir, run.moves);
   revealAround(run.fog, wing, next, run.fog.lanternRadius > 0 ? LANTERN_RADIUS : REVEAL_RADIUS);

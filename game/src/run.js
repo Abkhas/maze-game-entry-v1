@@ -25,6 +25,7 @@ export function createRun(seed, options = {}) {
     clockMode: options.clockMode ?? 'live',
     now: 0,
     elapsed: 0,
+    stepSeconds: 0,
     penalties: 0,
     moves: 0,
     keysFound: 0,

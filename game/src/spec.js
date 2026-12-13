@@ -32,9 +32,10 @@ export function specLine(spec) {
     + `${spec.tools} tools · par ${formatClock(spec.parSeconds)} · ${spec.ranks} ranks`;
 }
 
-/** The arithmetic the HUD shows must add up: held + used = found, and the timer is steps + penalties. */
+/** The arithmetic the HUD shows must add up: held + used = found, and the timer is the
+ *  seconds the steps cost at each wing's footing, plus the penalties. */
 export function checkRunArithmetic(run) {
   const keysBalance = run.keysHeld + run.keysUsed === run.keysFound;
-  const timerBalance = Math.abs(run.elapsed - (run.moves * run.secondsPerStep + run.penalties)) < 1.5;
+  const timerBalance = Math.abs(run.elapsed - (run.stepSeconds + run.penalties)) < 1.5;
   return { keysBalance, timerBalance };
 }
