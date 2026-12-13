@@ -7,6 +7,7 @@ import { WING_NAMES } from './config.js';
 import { totalSeconds } from './run.js';
 import { charmLine } from './charms.js';
 import { SLUICEWAY } from './sluiceway.js';
+import { FORK } from './routeFork.js';
 
 function inkPanel(ctx, x, y, w, h) {
   ctx.save();
@@ -195,6 +196,44 @@ export function drawFinish(ctx, run) {
   const paid = run.sluiceway ? run.sluiceway.paid : 0;
   ctx.fillText(`SLUICEWAY ${paid}/${SLUICEWAY.seals} SEALS PAID · ${paid * SLUICEWAY.toll} KEYS`, 54, 352);
   ctx.fillText(`CHARMS ${run.charms.length}/3 · ${charmLine(run.charms)}`, 54, 368);
+
+  // The Fork stamp: YOU against SABLE, itemised so the margin is the difference of two clocks
+  // and not a typed number.
+  if (run.forkRecord) {
+    const r = run.forkRecord;
+    const sx = 52;
+    const sy = 476;
+    const sw = 470;
+    const sh = 76;
+    const row = (label, value, right, color, font) => {
+      ctx.textAlign = 'left';
+      ctx.fillStyle = 'rgba(241, 228, 195, 0.6)';
+      ctx.font = FONTS.sans(8, 800);
+      ctx.fillText(label, sx + 14, sy + 22 + row.i * 17);
+      ctx.fillStyle = color;
+      ctx.font = font;
+      ctx.fillText(value, sx + 70, sy + 22 + row.i * 17);
+      if (right) {
+        ctx.textAlign = 'right';
+        ctx.fillStyle = 'rgba(241, 228, 195, 0.85)';
+        ctx.font = FONTS.mono(10, 700);
+        ctx.fillText(right, sx + sw - 14, sy + 22 + row.i * 17);
+      }
+      row.i += 1;
+    };
+    row.i = 0;
+    inkPanel(ctx, sx, sy, sw, sh);
+    ctx.save();
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'left';
+    ctx.fillStyle = PALETTE.goldGlow;
+    ctx.font = FONTS.sans(9, 800);
+    ctx.fillText(`YOU vs SABLE · WING ${r.floor} · ${FORK.name}`, sx + 14, sy + 7);
+    row('YOU', `WALK ${r.you.walk}s + PEN ${r.you.pen}s = ${r.you.clock}s`, r.chosen === 'a' ? 'TOOK A · 1 KEY' : 'TOOK B · KEY KEPT', PALETTE.parchmentLight, FONTS.mono(11, 700));
+    row('SABLE', `WALK ${r.sable.walk}s - GHOST ${r.sable.ghost}s = ${r.sable.clock}s`, `GHOST -${FORK.sableGhostSteps} STEPS`, PALETTE.parchmentLight, FONTS.mono(11, 700));
+    row('MARGIN', r.margin >= 0 ? `${r.margin}s AHEAD` : `${-r.margin}s BEHIND`, '', PALETTE.goldGlow, FONTS.mono(10, 700));
+    ctx.restore();
+  }
 
   // The next-wing hook and the rank ladder.
   const hookY = 400;

@@ -21,6 +21,12 @@ Every wrong turn adds 10 seconds. Shortcut doors save time. Keeper Vess, the
 rival cartographer, walks the same vault. Ranks run from S (Master Cartographer)
 down. Par is 04:24.
 
+On SANDKEEP the vault forks: two routes to the gold door are drawn and priced at
+once - route A through a locked shortcut door for one brass key, route B the long
+way that Sable knows. Press F or G to choose. The losing leg collapses, and the
+margin against Sable's ghost is stamped on the board and itemised on the finish
+sheet.
+
 ## Run
 
 ```
@@ -28,7 +34,7 @@ node serve.ts          # serves game/ at http://localhost:8080
 ```
 
 Open the address in desktop Chrome. Arrow keys or WASD move, 1-5 use a tool,
-click a corridor to walk toward it, Enter continues, R restarts.
+F/G choose a fork leg, click a corridor to walk toward it, Enter continues, R restarts.
 
 ## Hand-in
 

@@ -13,6 +13,7 @@ import { drawHud, drawNotice } from './hud.js';
 import { drawWingClear, drawFinish } from './finish.js';
 import { createSound } from './sound.js';
 import { stageShot } from './shots.js';
+import { chooseRoute } from './routeFork.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -141,6 +142,11 @@ window.addEventListener('keydown', (event) => {
     held = KEYS[event.key];
     pressTimer = 0;
     step(held);
+    return;
+  }
+  if (event.key === 'f' || event.key === 'F' || event.key === 'g' || event.key === 'G') {
+    if (run.fork && !run.fork.chosen) chooseRoute(run, event.key.toLowerCase() === 'f' ? 'a' : 'b');
+    updateExit();
     return;
   }
   if (event.key >= '1' && event.key <= '5') {

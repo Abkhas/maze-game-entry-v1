@@ -10,6 +10,7 @@ import { createWrongTurn } from './wrongTurn.js';
 import { createPlayer } from './player.js';
 import { createTools } from './tools.js';
 import { createSluiceway } from './sluiceway.js';
+import { createRouteFork } from './routeFork.js';
 import { placeCharm, charmBonus } from './charms.js';
 import { vaultSpec } from './spec.js';
 
@@ -33,6 +34,8 @@ export function createRun(seed, options = {}) {
     keysUsed: 0,
     charms: [],
     sluiceway: null,
+    fork: null,
+    forkRecord: null,
     wrongTurns: 0,
     shortcutSaving: 0,
     secondsPerStep: SECONDS_PER_STEP,
@@ -71,6 +74,8 @@ export function enterWing(run, floor) {
   run.charmPickup = placeCharm(run.wing, floor);
   // The Deep Vault's gold door sits behind the Sluiceway; the other wings have no gate.
   run.sluiceway = floor === 5 ? createSluiceway() : null;
+  // The Fork belongs to SANDKEEP: the heavy wing where a shortcut is worth the most.
+  run.fork = floor === 3 ? createRouteFork(run.wing, floor) : null;
   run.keysHeld = 0;
   run.reachedExit = false;
   run.wingStart = {

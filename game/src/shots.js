@@ -8,6 +8,7 @@ import { useTool } from './tools.js';
 import { shortestPath, distanceField, openNeighbors, cellAt } from './vaultGen.js';
 import { fogPercent } from './fogMap.js';
 import { syncKeeper } from './keeper.js';
+import { chooseRoute } from './routeFork.js';
 
 function dirBetween(wing, from, to) {
   const a = cellAt(wing, from);
@@ -233,13 +234,20 @@ function stageShortcutAndWrongTurn(run) {
   }
 }
 
-/** The cover: floor 3, a shortcut saved and a wrong turn charged, the gold door fourteen steps out.
- *  The consequence is caught mid-landing: the penalty tag stays on the cell that spilled it,
- *  the flash is half burnt out, and the ledger card holds the same numbers. */
+/** The cover: floor 3, the Fork open - both ways to the gold door priced - a key in hand and a
+ *  wrong turn charged, the gold door fourteen steps out. The consequence is caught mid-landing:
+ *  the penalty tag stays on the cell that spilled it and the flash is half burnt out. */
 function coverScene(seed) {
   const run = createRun(seed, { clockMode: 'scripted' });
   enterWing(run, 3);
-  stageShortcutAndWrongTurn(run);
+  const key = run.wing.keys.find((entry) => !entry.taken);
+  if (key) walkTo(run, key.index);
+  const deadEnd = nearestKeylessDeadEnd(run);
+  if (deadEnd >= 0) {
+    const mouth = openNeighbors(run.wing, deadEnd)[0].index;
+    walkTo(run, deadEnd);
+    walkTo(run, mouth);
+  }
   stageExactWalk(run, 14, 87);
   padMoves(run, 87);
   padReading(run, 8);
@@ -273,19 +281,15 @@ function escalationScene(seed) {
   return finishState(run);
 }
 
-/** The proof: two shortcuts opened for real seconds, then a wrong turn charged ten. */
+/** The proof: the Fork chosen - route A bought with one key - then a wrong turn charged ten,
+ *  the margin plate pinned so YOU, SABLE and the difference are all on the frame. */
 function proofScene(seed) {
   const run = createRun(seed, { clockMode: 'scripted' });
   enterWing(run, 3);
-  for (let n = 0; n < 2; n += 1) {
-    const key = run.wing.keys.find((entry) => !entry.taken);
-    if (key) walkTo(run, key.index);
-    const door = run.wing.doors.find((entry) => entry.locked);
-    if (door) {
-      walkTo(run, door.a);
-      useTool(run, 1);
-    }
-  }
+  const key = run.wing.keys.find((entry) => !entry.taken);
+  if (key) walkTo(run, key.index);
+  chooseRoute(run, 'a');
+  if (run.fork) run.fork.stampUntil = run.now + 999;
   const deadEnd = nearestKeylessDeadEnd(run);
   if (deadEnd >= 0) {
     const mouth = openNeighbors(run.wing, deadEnd)[0].index;
@@ -307,7 +311,15 @@ function proofScene(seed) {
 function finishScene(seed) {
   const run = createRun(seed, { clockMode: 'scripted' });
   const wingPads = [8, 8, 9, 6, 9];
-  for (let wing = 0; wing < 5; wing += 1) finishWing(run, wingPads[wing]);
+  for (let wing = 0; wing < 5; wing += 1) {
+    // On the Fork wing the choice is made before the gold door, so the sheet can stamp it.
+    if (run.floor === 3 && run.fork && !run.fork.chosen) {
+      const key = run.wing.keys.find((entry) => !entry.taken);
+      if (key) walkTo(run, key.index);
+      chooseRoute(run, 'a');
+    }
+    finishWing(run, wingPads[wing]);
+  }
   return run;
 }
 

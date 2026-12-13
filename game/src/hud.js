@@ -81,7 +81,13 @@ function drawTopBar(ctx, run) {
   ctx.fillText("THE CARTOGRAPHER'S VAULT", 12, 17);
   ctx.fillStyle = 'rgba(241, 228, 195, 0.72)';
   ctx.font = FONTS.sans(8.5, 700);
-  ctx.fillText(`${run.objective ?? 'MAP THE WING · REACH THE GOLD DOOR'}`, 12, 33);
+  // The hook and the scale, both from data: the two priced legs of the Fork when this wing has
+  // one, else the plain objective.
+  const subtitle = run.fork
+    ? `FORK: A ${run.fork.a.steps} STEPS/${run.fork.a.seconds}s VIA BRASS KEY · B ${run.fork.b.steps} STEPS/${run.fork.b.seconds}s · ${run.spec.namedRooms} ROOMS · ${run.spec.shortcutDoors} SHORTCUT DOORS`
+    : `${run.objective ?? 'MAP THE WING · REACH THE GOLD DOOR'}`;
+  fit(ctx, subtitle, { size: 8.5, make: (size) => FONTS.sans(size, 700) }, STAGE.width - 320, 7);
+  ctx.fillText(subtitle, 12, 33);
 
   // The big numbers: timer, moves, keys, floor.
   const stats = [
@@ -422,7 +428,11 @@ function drawFooter(ctx, run) {
   ctx.fillText(specLine(run.spec), 12, y + 16);
   ctx.fillStyle = 'rgba(241, 228, 195, 0.62)';
   ctx.font = FONTS.mono(9, 700);
-  ctx.fillText(`VAULT SEED ${run.seed} · WASD OR ARROWS · CLICK A CORRIDOR · 1-5 TOOLS`, 12, y + 33);
+  const hint = run.fork
+    ? `FORK ${run.fork.chosen ? `${run.fork.chosen.toUpperCase()} CHOSEN · ${run.fork.margin >= 0 ? '-' : '+'}${Math.abs(run.fork.margin)}s VS SABLE` : `A ${run.fork.a.seconds}s/1 KEY (F) · B ${run.fork.b.seconds}s (G)`} · VAULT SEED ${run.seed} · 1-5 TOOLS`
+    : `VAULT SEED ${run.seed} · WASD OR ARROWS · CLICK A CORRIDOR · 1-5 TOOLS`;
+  fit(ctx, hint, { size: 9, make: (size) => FONTS.mono(size, 700) }, STAGE.width / 2, 6.5);
+  ctx.fillText(hint, 12, y + 33);
   ctx.textAlign = 'right';
   ctx.fillStyle = PALETTE.goldGlow;
   ctx.font = FONTS.mono(10, 700);

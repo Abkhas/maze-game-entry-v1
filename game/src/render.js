@@ -6,6 +6,7 @@ import { MAZE_FRAME, PALETTE, FONTS } from './config.js';
 import { cellAt, roomAt, cellIndex, inBounds, DIRECTIONS, distanceField } from './vaultGen.js';
 import { threatCells } from './keeper.js';
 import { drawTrail, drawQuill } from './inkTrail.js';
+import { drawFork } from './forkDraw.js';
 import { mulberry32, hashSeed } from './rng.js';
 
 const paperCache = new Map();
@@ -500,6 +501,14 @@ export function drawMaze(ctx, run) {
   }
 
   drawTrail(ctx, run.trail, wing, (index) => cellRect(wing, index));
+
+  // The Fork: both ways to the gold door at once, exact-priced, until one leg is chosen.
+  if (run.fork) {
+    drawFork(ctx, run.fork, {
+      a: run.fork.a.cells.map((index) => cellRect(wing, index)),
+      b: run.fork.b.cells.map((index) => cellRect(wing, index)),
+    }, run.now);
+  }
 
   drawExitLabel(ctx, wing, metrics, run.exitSteps ?? 0);
 
